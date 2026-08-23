@@ -1,9 +1,21 @@
-import av
 import cv2
+import importlib
 import mediapipe as mp
 import numpy as np
 import streamlit as st
-from streamlit_webrtc import WebRtcMode, webrtc_streamer
+from typing import Any
+
+av = importlib.import_module("av")
+
+try:
+  _streamlit_webrtc = importlib.import_module("streamlit_webrtc")
+except ModuleNotFoundError as exc:
+  raise ModuleNotFoundError(
+    "Missing dependency: install it with 'pip install streamlit-webrtc'."
+  ) from exc
+
+WebRtcMode = _streamlit_webrtc.WebRtcMode
+webrtc_streamer = _streamlit_webrtc.webrtc_streamer
 
 # --- Page Configuration ---
 st.set_page_config(
@@ -118,7 +130,7 @@ recognizer = HandGestureRecognizer()
 # Video Processor Class for Streamlit-WebRTC
 class GestureProcessor:
 
-  def recv(self, frame: av.VideoFrame) -> av.VideoFrame:
+  def recv(self, frame: Any) -> Any:
     img = frame.to_ndarray(format="bgr24")
 
     # Flip image horizontally for natural mirror feel
