@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VisionAI | Hand Gesture Recognition HUD</title>
+  <!-- Google Fonts: Share Tech Mono, JetBrains Mono, Orbitron, Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- MediaPipe Hands & Camera Utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="hud-container">
+    
+    <!-- CARD 1: GESTURE TRACKING FEED -->
+    <section class="hud-card feed-card" id="feedCard">
+      <div class="card-header">
+        <div class="card-title">
+          <i data-lucide="camera" class="title-icon"></i>
+          <span>GESTURE TRACKING FEED</span>
+        </div>
+        <div class="header-controls">
+          <button class="cam-btn" id="toggleCamBtn" title="Toggle Webcam / Demo">
+            <span class="live-dot pulse" id="liveDot"></span>
+            <span id="camBtnText">LIVE FEED</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="feed-viewport-wrapper">
+        <div class="feed-viewport" id="feedViewport">
+          <!-- Hidden Video Stream -->
+          <video id="webcamVideo" playsinline muted style="display:none;"></video>
+          <!-- Canvas Overlay for Cyberpunk HUD + Skeletal Tracking -->
+          <canvas id="trackingCanvas"></canvas>
+
+          <!-- Telemetry HUD Overlay (Top-Left) -->
+          <div class="telemetry-overlay" id="telemetryOverlay">
+            <div class="telemetry-row header-row">
+              <span class="hud-label">JOINT POSITIONS</span>
+              <span class="hud-dots">•••</span>
+            </div>
+            
+            <div class="telemetry-box">
+              <div class="telemetry-item">
+                <span class="label">HAND STATE:</span>
+                <span class="value cyan" id="hudHandState">OPEN/FLEXED</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="label">CONFIDENCE:</span>
+                <span class="value cyan" id="hudConfidenceVal">99.8%</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="label">VELOCITY:</span>
+                <span class="value cyan" id="hudVelocity">45 mm/s</span>
+              </div>
+              <div class="telemetry-item gesture-row">
+                <span class="label">GESTURE:</span>
+                <span class="gesture-badge" id="hudGestureBadge">GRAB</span>
+              </div>
+            </div>
+
+            <!-- Waveform / Mini Graph -->
+            <div class="telemetry-graph-box">
+              <canvas id="waveformCanvas" width="130" height="28"></canvas>
+              <div class="graph-metrics">
+                <div><span>Angle</span> <strong id="hudAngle">78°</strong></div>
+                <div><span>Proximal</span> <strong id="hudProximal">1.3s</strong></div>
+                <div><span>Distal</span> <strong id="hudDistal">0.9s</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Confidence & Status Bar inside Feed -->
+          <div class="feed-bottom-bar">
+            <div class="confidence-display">
+              <span class="conf-title">CONFIDENCE:</span>
+              <span class="conf-percent" id="feedConfPercent">88%</span>
+              <div class="conf-progress-track">
+                <div class="conf-progress-fill" id="confProgressFill" style="width: 88%;"></div>
+                <div class="conf-progress-cursor" id="confProgressCursor" style="left: 88%;"></div>
+              </div>
+            </div>
+            <div class="feed-tags">
+              <span class="tag-item">HISTORY LOG</span>
+              <span class="tag-item active">GESTURE EVENTS</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CARD 2: TERMINAL COMMANDS -->
+    <section class="hud-card terminal-card" id="terminalCard">
+      <div class="card-header border-bottom">
+        <div class="card-title">
+          <span>TERMINAL COMMANDS</span>
+        </div>
+      </div>
+
+      <div class="terminal-body" id="terminalLog">
+        <div class="term-line prompt-gray">&gt; system.init()</div>
+        <div class="term-line prompt-gray">&gt; gesture_engine.start()</div>
+        <div class="term-line prompt-gray">&gt; awaiting input...</div>
+        <div class="term-line prompt-gray highlighted">&gt; TYPE 1 FOR LOGIN / TYPE 2 FOR SIGNUP:</div>
+      </div>
+
+      <div class="terminal-footer">
+        <div class="selected-command-container">
+          <div class="selected-label">Selected Command:</div>
+          <div class="selected-command-glow" id="selectedCommandDisplay">GESTURE 2 (SIGNUP)</div>
+        </div>
+        <button class="guide-btn" id="guideBtn" aria-label="Open gesture guide">
+          <i data-lucide="compass" class="guide-icon"></i>
+          <span>Guide</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- CARD 3: GESTURE MAPPING REFERENCE SHEET -->
+    <section class="hud-card mapping-card" id="mappingCard">
+      <div class="mapping-header">
+        <span>GESTURE MAPPING REFERENCE SHEET</span>
+      </div>
+
+      <div class="gesture-grid">
+        <!-- 1. Pinch to Select -->
+        <div class="gesture-cell active" id="cell-pinch" data-gesture="pinch">
+          <div class="cell-icon">
+            <i data-lucide="move-diagonal-2"></i>
+          </div>
+          <div class="cell-text">
+            <span class="line-1">PINCH TO</span>
+            <span class="line-2">SELECT</span>
+          </div>
+        </div>
+
+        <!-- 2. Thumbs Up to Confirm -->
+        <div class="gesture-cell" id="cell-thumbs-up" data-gesture="thumbs-up">
+          <div class="cell-icon">
+            <i data-lucide="thumbs-up"></i>
+          </div>
+          <div class="cell-text">
+            <span class="line-1">THUMBS UP</span>
+            <span class="line-2">TO CONFIRM</span>
+          </div>
+        </div>
+
+        <!-- 3. Palm to Open Menu -->
+        <div class="gesture-cell" id="cell-palm" data-gesture="palm">
+          <div class="cell-icon">
+            <i data-lucide="hand"></i>
+          </div>
+          <div class="cell-text">
+            <span class="line-1">PALM TO</span>
+            <span class="line-2">OPEN MENU</span>
+          </div>
+        </div>
+
+        <!-- 4. Fist to Close App -->
+        <div class="gesture-cell" id="cell-fist" data-gesture="fist">
+          <div class="cell-icon">
+            <i data-lucide="shield-alert"></i>
+          </div>
+          <div class="cell-text">
+            <span class="line-1">FIST TO</span>
+            <span class="line-2">CLOSE APP</span>
+          </div>
+        </div>
+
+        <!-- 5. Swipe Left for Prev -->
+        <div class="gesture-cell" id="cell-swipe-left" data-gesture="swipe-left">
+          <div class="cell-icon">
+            <i data-lucide="arrow-left"></i>
+          </div>
+          <div class="cell-text">
+            <span class="line-1">SWIPE LEFT</span>
+            <span class="line-2">FOR PREV</span>
+          </div>
+        </div>
+
+        <!-- 6. Swipe Right for Next -->
+        <div class="gesture-cell" id="cell-swipe-right" data-gesture="swipe-right">
+          <div class="cell-icon">
+            <i data-lucide="arrow-right"></i>
+          </div>
+          <div class="cell-text">
+            <span class="line-1">SWIPE RIGHT</span>
+            <span class="line-2">FOR NEXT</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER TELEMETRY STATUS BAR -->
+    <footer class="hud-status-bar" id="statusBar">
+      <div class="status-item">
+        <span class="status-key">SYSTEM STATUS:</span>
+        <span class="status-val active" id="sysStatus">ACTIVE</span>
+      </div>
+      <div class="status-divider">|</div>
+      <div class="status-item">
+        <span class="status-key">GESTURE MODE:</span>
+        <span class="status-val active" id="gestureMode">ON</span>
+      </div>
+      <div class="status-divider">|</div>
+      <div class="status-item">
+        <span class="status-key">ACTIVE HAND:</span>
+        <span class="status-val" id="activeHand">RIGHT</span>
+      </div>
+      <div class="status-divider">|</div>
+      <div class="status-item">
+        <span class="status-key">ARM FATIGUE LEVEL:</span>
+        <span class="status-val" id="armFatigue">LOW</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- GUIDE MODAL -->
+  <div class="modal-backdrop" id="guideModal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i data-lucide="sparkles" class="cyan"></i>
+          <span>CYBERPUNK GESTURE ENGINE GUIDE</span>
+        </div>
+        <button class="close-btn" id="closeGuideBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Position your hand in front of your camera (or use the interactive simulator). The neural engine will detect joints, extract gesture vectors, and dispatch terminal events.</p>
+        <div class="guide-instructions">
+          <div class="guide-row">
+            <strong class="cyan">🤏 Pinch (Index + Thumb):</strong> Dispatches selection event / Chooses active item.
+          </div>
+          <div class="guide-row">
+            <strong class="cyan">👍 Thumbs Up:</strong> Submits and executes current terminal command.
+          </div>
+          <div class="guide-row">
+            <strong class="cyan">✋ Open Palm:</strong> Summons the application quick menu.
+          </div>
+          <div class="guide-row">
+            <strong class="cyan">✊ Clenched Fist:</strong> Emergency abort / Reset terminal state.
+          </div>
+          <div class="guide-row">
+            <strong class="cyan">✌️ Peace / Two Fingers:</strong> Toggles Option 2 (Signup).
+          </div>
+          <div class="guide-row">
+            <strong class="cyan">☝️ Point / Swipe:</strong> Moves cursor left or right across options.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn" id="modalOkBtn">GOT IT</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
