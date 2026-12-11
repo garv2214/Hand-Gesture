@@ -1,640 +1,367 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="cyan">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VisionAI | Air-Canvas 3D Shape Studio &amp; Gesture HUD</title>
-  <!-- Google Fonts -->
+  <title>hand.ai // AIR-CANVAS — Spatial Gesture Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <!-- Lucide Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- MediaPipe Hands & Camera Utils -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="ambient-bg" aria-hidden="true"></div>
-
-  <div class="app-shell">
-    <!-- TOP COMMAND HEADER + PRIMARY NAVIGATION -->
-    <header class="topbar">
-      <div class="brand-cluster">
-        <div class="brand-emblem" aria-hidden="true">
-          <i data-lucide="box" aria-hidden="true"></i>
+  <div class="workspace-shell">
+    <!-- TOP STATUS HEADER -->
+    <header class="status-header">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <i data-lucide="scan-hand" aria-hidden="true"></i>
         </div>
-        <div class="brand-copy">
-          <div class="brand-title-row">
-            <h1>VisionAI</h1>
-            <span class="version-pill">STUDIO v2.6</span>
+        <div class="brand-text">
+          <h1>hand.ai <span class="brand-slash">//</span> <span class="brand-sub">AIR-CANVAS</span></h1>
+          <div class="header-metrics">
+            <span class="conn-badge" id="wsConnBadge">
+              <span class="status-dot" id="wsConnDot" aria-hidden="true"></span>
+              <span id="wsConnText">CONNECTING...</span>
+            </span>
+            <span class="metric-pill">FPS <strong id="headerFps">0.0</strong></span>
+            <span class="metric-pill">LATENCY <strong id="headerLatency">0.0 ms</strong></span>
+            <span class="metric-pill">HAND <strong id="headerHandedness">NONE</strong></span>
           </div>
-          <p class="brand-subtitle">SPATIAL FINGER AIR-CANVAS &amp; 3D SHAPE RECOGNITION</p>
         </div>
       </div>
 
-      <!-- PRIMARY VIEW NAVIGATION (STUDIO vs SEPARATE SHAPES DASHBOARD) -->
-      <nav class="primary-nav" aria-label="Primary views">
-        <a href="index.html" class="nav-link" aria-current="page">
+      <!-- 3-MODE VIEWPORT SWITCHER -->
+      <nav class="mode-switcher" aria-label="Workspace view modes">
+        <button type="button" class="mode-tab active" data-mode="studio" aria-pressed="true">
           <i data-lucide="pen-tool" aria-hidden="true"></i>
-          <span>AIR DRAW &amp; HUD</span>
-        </a>
-        <a href="dashboard.html" class="nav-link" id="dashboardNavLink">
-          <i data-lucide="layout-grid" aria-hidden="true"></i>
-          <span>SHAPES DASHBOARD</span>
-          <span class="nav-count-badge" id="vaultCountBadge">0</span>
-        </a>
+          <span>Live Air-Canvas Studio</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="hud" aria-pressed="false">
+          <i data-lucide="radar" aria-hidden="true"></i>
+          <span>Gesture Recognition HUD</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="debugger" aria-pressed="false">
+          <i data-lucide="cpu" aria-hidden="true"></i>
+          <span>21-Point Landmark Debugger</span>
+        </button>
       </nav>
 
-      <div class="topbar-actions">
-        <!-- Theme Accent Selector -->
-        <div class="theme-switcher" role="group" aria-label="HUD accent theme">
-          <button type="button" class="theme-swatch active" data-theme-target="cyan" aria-label="Cyber Cyan theme" aria-pressed="true">
-            <span class="swatch-dot cyan" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="theme-swatch" data-theme-target="emerald" aria-label="Matrix Emerald theme" aria-pressed="false">
-            <span class="swatch-dot emerald" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="theme-swatch" data-theme-target="amber" aria-label="Tactical Amber theme" aria-pressed="false">
-            <span class="swatch-dot amber" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="theme-swatch" data-theme-target="violet" aria-label="Neural Violet theme" aria-pressed="false">
-            <span class="swatch-dot violet" aria-hidden="true"></span>
-          </button>
-        </div>
-
-        <button type="button" class="icon-action-btn" id="audioToggleBtn" aria-label="Toggle HUD sound effects" aria-pressed="true">
-          <i data-lucide="volume-2" id="audioIcon" aria-hidden="true"></i>
-          <span class="btn-label-sm">SFX</span>
+      <!-- INPUT SOURCE CONTROLS -->
+      <div class="source-controls">
+        <button type="button" class="sim-toggle-btn active" id="simModeBtn" aria-pressed="true">
+          <i data-lucide="mouse-pointer-click" aria-hidden="true"></i>
+          <span id="simModeLabel">Simulated Hand / Mouse Test</span>
         </button>
-
-        <button type="button" class="icon-action-btn" id="guideBtn" aria-haspopup="dialog" aria-controls="guideModal">
-          <i data-lucide="compass" aria-hidden="true"></i>
-          <span class="btn-label-sm">GUIDE</span>
-        </button>
-
-        <button type="button" class="primary-cam-btn" id="toggleCamBtn">
-          <span class="live-dot" id="liveDot" aria-hidden="true"></span>
-          <i data-lucide="video" class="cam-btn-icon" aria-hidden="true"></i>
-          <span id="camBtnText">ENABLE WEBCAM</span>
+        <button type="button" class="webcam-btn" id="webcamToggleBtn" aria-pressed="false">
+          <span class="rec-dot" id="webcamRecDot" aria-hidden="true"></span>
+          <i data-lucide="video" aria-hidden="true"></i>
+          <span id="webcamBtnText">Enable Webcam</span>
         </button>
       </div>
     </header>
 
-    <!-- MAIN BENTO COCKPIT -->
-    <main class="cockpit-grid">
-      <!-- LEFT ZONE: AIR-CANVAS OPTICAL VIEWPORT + GESTURE MATRIX -->
-      <div class="cockpit-primary">
-        <!-- PANEL 1: SPATIAL AIR-CANVAS & OPTICAL TRACKING VIEWPORT -->
-        <section class="hud-panel viewport-panel" id="feedCard" aria-labelledby="feedHeading">
-          <span class="corner-bracket tl" aria-hidden="true"></span>
-          <span class="corner-bracket tr" aria-hidden="true"></span>
-          <span class="corner-bracket bl" aria-hidden="true"></span>
-          <span class="corner-bracket br" aria-hidden="true"></span>
+    <!-- 3-COLUMN HIGH-DENSITY WORKSPACE -->
+    <main class="three-col-grid">
+      <!-- LEFT SIDEBAR: KINEMATIC STATE MACHINE, PROBABILITIES & BINDINGS -->
+      <aside class="sidebar sidebar-left" aria-label="Kinematic state and gesture controls">
+        <!-- Active Kinematic State Machine -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h2><i data-lucide="git-branch" aria-hidden="true"></i> Kinematic State Machine</h2>
+            <span class="badge-mono" id="activeGestureBadge">NONE</span>
+          </div>
 
-          <div class="panel-header">
-            <div class="panel-title-group">
-              <i data-lucide="sparkles" class="panel-icon" aria-hidden="true"></i>
-              <h2 id="feedHeading">SPATIAL AIR-CANVAS VIEWPORT</h2>
-              <span class="mode-tag" id="feedModeTag">SIMULATION</span>
-            </div>
-
-            <div class="viewport-toolbar" role="group" aria-label="Studio mode and overlay controls">
-              <!-- Mode Switcher: Air Draw vs Command HUD -->
-              <div class="mode-pill-switch" role="group" aria-label="Interaction mode">
-                <button type="button" class="mode-pill active" id="modeDrawBtn" aria-pressed="true">
-                  <i data-lucide="box" aria-hidden="true"></i>
-                  <span>AIR DRAW</span>
-                </button>
-                <button type="button" class="mode-pill" id="modeCmdBtn" aria-pressed="false">
-                  <i data-lucide="terminal" aria-hidden="true"></i>
-                  <span>CMD HUD</span>
-                </button>
+          <div class="state-grid" id="stateMachineGrid">
+            <div class="state-node" data-state="DRAW" id="state-DRAW">
+              <span class="state-indicator draw" aria-hidden="true"></span>
+              <div>
+                <strong>DRAW</strong>
+                <span>LM_08 Stylus</span>
               </div>
+            </div>
+            <div class="state-node" data-state="HOVER" id="state-HOVER">
+              <span class="state-indicator hover" aria-hidden="true"></span>
+              <div>
+                <strong>HOVER</strong>
+                <span>Pen Lifted</span>
+              </div>
+            </div>
+            <div class="state-node" data-state="ERASE" id="state-ERASE">
+              <span class="state-indicator erase" aria-hidden="true"></span>
+              <div>
+                <strong>ERASE</strong>
+                <span>Pinch &lt; 0.25</span>
+              </div>
+            </div>
+            <div class="state-node active" data-state="IDLE" id="state-IDLE">
+              <span class="state-indicator idle" aria-hidden="true"></span>
+              <div>
+                <strong>IDLE</strong>
+                <span>Paused / Lock</span>
+              </div>
+            </div>
+          </div>
 
-              <button type="button" class="hud-toggle-chip active" id="sensitivityBtn" aria-label="Cycle gesture recognition sensitivity">
-                <span id="sensitivityLabel">SENS: BALANCED</span>
+          <div class="meter-row">
+            <div class="meter-meta">
+              <span>N=4 Hysteresis Lock</span>
+              <strong id="debouncePctText">100%</strong>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill cyan" id="debounceFill" style="--pct: 100%;"></div>
+            </div>
+          </div>
+
+          <div class="meter-row">
+            <div class="meter-meta">
+              <span>OPEN_PALM Clear Hold (1.0s)</span>
+              <strong id="palmHoldPctText">0%</strong>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill amber" id="palmHoldFill" style="--pct: 0%;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6 Core Gesture Confidence Probability Bars -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h2><i data-lucide="bar-chart-3" aria-hidden="true"></i> Gesture Probabilities</h2>
+            <span class="badge-mono" id="topConfBadge">0%</span>
+          </div>
+          <div class="prob-list" id="probList">
+            <div class="prob-item" data-gesture="INDEX_POINT">
+              <div class="prob-label"><span>INDEX_POINT</span><strong id="prob-INDEX_POINT">0%</strong></div>
+              <div class="prob-track"><div class="prob-fill" id="bar-INDEX_POINT" style="--pct: 0%;"></div></div>
+            </div>
+            <div class="prob-item" data-gesture="VICTORY">
+              <div class="prob-label"><span>VICTORY</span><strong id="prob-VICTORY">0%</strong></div>
+              <div class="prob-track"><div class="prob-fill" id="bar-VICTORY" style="--pct: 0%;"></div></div>
+            </div>
+            <div class="prob-item" data-gesture="PINCH">
+              <div class="prob-label"><span>PINCH</span><strong id="prob-PINCH">0%</strong></div>
+              <div class="prob-track"><div class="prob-fill magenta" id="bar-PINCH" style="--pct: 0%;"></div></div>
+            </div>
+            <div class="prob-item" data-gesture="OPEN_PALM">
+              <div class="prob-label"><span>OPEN_PALM</span><strong id="prob-OPEN_PALM">0%</strong></div>
+              <div class="prob-track"><div class="prob-fill amber" id="bar-OPEN_PALM" style="--pct: 0%;"></div></div>
+            </div>
+            <div class="prob-item" data-gesture="FIST">
+              <div class="prob-label"><span>FIST</span><strong id="prob-FIST">0%</strong></div>
+              <div class="prob-track"><div class="prob-fill" id="bar-FIST" style="--pct: 0%;"></div></div>
+            </div>
+            <div class="prob-item" data-gesture="THUMBS_UP">
+              <div class="prob-label"><span>THUMBS_UP</span><strong id="prob-THUMBS_UP">0%</strong></div>
+              <div class="prob-track"><div class="prob-fill emerald" id="bar-THUMBS_UP" style="--pct: 0%;"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Customizable Gesture-to-Action Shortcut Bindings + Filter Tuning -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h2><i data-lucide="sliders-horizontal" aria-hidden="true"></i> Bindings &amp; Ergonomics</h2>
+          </div>
+
+          <div class="bindings-list" id="bindingsList">
+            <label class="binding-row">
+              <span>INDEX_POINT</span>
+              <select class="binding-select" data-gesture="INDEX_POINT">
+                <option value="DRAW" selected>DRAW (Stylus)</option>
+                <option value="HOVER">HOVER (Lift)</option>
+                <option value="ERASE">ERASE (Pinch)</option>
+                <option value="IDLE">IDLE (Lock)</option>
+              </select>
+            </label>
+            <label class="binding-row">
+              <span>VICTORY</span>
+              <select class="binding-select" data-gesture="VICTORY">
+                <option value="DRAW">DRAW (Stylus)</option>
+                <option value="HOVER" selected>HOVER (Lift)</option>
+                <option value="ERASE">ERASE (Pinch)</option>
+                <option value="IDLE">IDLE (Lock)</option>
+              </select>
+            </label>
+            <label class="binding-row">
+              <span>PINCH</span>
+              <select class="binding-select" data-gesture="PINCH">
+                <option value="DRAW">DRAW (Stylus)</option>
+                <option value="HOVER">HOVER (Lift)</option>
+                <option value="ERASE" selected>ERASE (Precision)</option>
+                <option value="IDLE">IDLE (Lock)</option>
+              </select>
+            </label>
+            <label class="binding-row">
+              <span>FIST</span>
+              <select class="binding-select" data-gesture="FIST">
+                <option value="DRAW">DRAW (Stylus)</option>
+                <option value="HOVER">HOVER (Lift)</option>
+                <option value="ERASE">ERASE (Precision)</option>
+                <option value="IDLE" selected>IDLE (Pause/Lock)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="tuning-block">
+            <label class="slider-control">
+              <div class="slider-meta">
+                <span>Touchpad Inset Margin</span>
+                <strong id="marginValText">15%</strong>
+              </div>
+              <input type="range" id="marginSlider" min="5" max="30" step="1" value="15">
+            </label>
+            <label class="slider-control">
+              <div class="slider-meta">
+                <span>One-Euro Min Cutoff</span>
+                <strong id="cutoffValText">1.2 Hz</strong>
+              </div>
+              <input type="range" id="cutoffSlider" min="0.4" max="3.0" step="0.1" value="1.2">
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER INTERACTIVE DUAL-LAYER VIEWPORT -->
+      <section class="viewport-column" aria-label="Interactive dual-layer air-canvas">
+        <div class="viewport-frame bg-dark-grid" id="viewportFrame">
+          <!-- LAYER 1 (BOTTOM): AR Webcam Video + Dark Grid / Whiteboard Background -->
+          <video id="webcamVideo" width="640" height="480" playsinline muted aria-hidden="true" hidden></video>
+          <canvas id="bgCanvas" class="viewport-layer layer-bg" aria-hidden="true"></canvas>
+
+          <!-- LAYER 2 (TOP): High-DPI Quadratic Bézier Neon Ink Canvas -->
+          <canvas id="inkCanvas" class="viewport-layer layer-ink"></canvas>
+
+          <!-- TRANSIENT CURSOR & SKELETON HUD OVERLAY -->
+          <canvas id="hudCanvas" class="viewport-layer layer-hud"></canvas>
+
+          <!-- EVENT TOAST BANNER (Clear / Snapshot / Lock) -->
+          <div class="event-toast" id="eventToast" role="status" aria-live="polite" hidden></div>
+
+          <!-- TOP-LEFT VIEWPORT MODE CHIP -->
+          <div class="vp-chip top-left">
+            <span class="vp-dot" id="vpStateDot" aria-hidden="true"></span>
+            <span id="vpModeLabel">LIVE AIR-CANVAS STUDIO</span>
+            <span class="vp-sep">|</span>
+            <span id="vpCursorReadout">LM_08 (0.500, 0.500)</span>
+          </div>
+
+          <!-- SIMULATED HAND / MOUSE TEST BAR (Shown in Fallback/Demo Mode) -->
+          <div class="sim-helper-bar" id="simHelperBar">
+            <span class="sim-hint"><strong>Mouse Test:</strong> Drag = Draw &bull; Move = Hover &bull; Shift/Right-Drag = Erase</span>
+            <div class="sim-pose-btns" role="group" aria-label="Trigger simulated hand gesture">
+              <button type="button" class="sim-pose-btn" id="autoTourBtn">
+                <i data-lucide="play" aria-hidden="true"></i>
+                <span>Auto-Draw Tour</span>
               </button>
-              <button type="button" class="hud-toggle-chip active" id="toggleMeshBtn" aria-pressed="true">
-                <span>MESH</span>
-              </button>
-              <button type="button" class="hud-toggle-chip" id="toggleLabelsBtn" aria-pressed="false">
-                <span>LABELS</span>
-              </button>
+              <button type="button" class="sim-pose-btn" data-sim-gesture="OPEN_PALM">Hold Palm (1s Clear)</button>
+              <button type="button" class="sim-pose-btn" data-sim-gesture="FIST">Fist (Lock)</button>
+              <button type="button" class="sim-pose-btn" data-sim-gesture="THUMBS_UP">Thumbs Up (Snap)</button>
             </div>
           </div>
 
-          <div class="viewport-stage-wrap">
-            <div class="feed-viewport air-canvas-stage" id="feedViewport">
-              <!-- Hidden Video Stream for MediaPipe -->
-              <video id="webcamVideo" width="640" height="480" playsinline muted aria-hidden="true" hidden></video>
-
-              <!-- Primary Skeletal, Finger Ink & 3D Hologram Canvas -->
-              <canvas id="trackingCanvas"></canvas>
-
-              <!-- Top-Left Pen & Spatial Telemetry Pill -->
-              <div class="hud-float top-left" id="telemetryOverlay">
-                <div class="float-stat">
-                  <span class="float-key">PEN STATE</span>
-                  <span class="float-val accent" id="hudPenState">READY TO DRAW</span>
-                </div>
-                <div class="float-divider" aria-hidden="true"></div>
-                <div class="float-stat">
-                  <span class="float-key">STROKES</span>
-                  <span class="float-val mono" id="hudStrokeCount">0</span>
-                </div>
-                <div class="float-divider" aria-hidden="true"></div>
-                <div class="float-stat">
-                  <span class="float-key">HAND</span>
-                  <span class="float-val" id="hudHandState">TRACKED</span>
-                </div>
-              </div>
-
-              <!-- Top-Right Recognized Shape / Gesture Spotlight Badge -->
-              <div class="hud-float top-right" aria-live="polite">
-                <div class="spotlight-top-row">
-                  <span class="spotlight-kicker" id="hudLockState">AIR RECOGNIZER</span>
-                  <span class="lock-pill" id="hudHoldPct">READY</span>
-                </div>
-                <div class="spotlight-gesture">
-                  <span class="pulse-ring" id="spotlightPulse" aria-hidden="true"></span>
-                  <span id="hudGestureBadge">POINT TO DRAW</span>
-                </div>
-                <div class="dwell-track" aria-hidden="true">
-                  <div class="dwell-fill" id="hudDwellFill" style="--dwell-pct: 0%;"></div>
-                </div>
-              </div>
-
-              <!-- Bottom Confidence & Pipeline Readout -->
-              <div class="viewport-bottom-hud">
-                <div class="confidence-meter">
-                  <div class="conf-meta">
-                    <span class="conf-title">RECOGNITION CONFIDENCE</span>
-                    <span class="conf-percent" id="feedConfPercent">96%</span>
-                  </div>
-                  <div class="conf-track" role="progressbar" aria-label="Recognition confidence" aria-valuemin="0" aria-valuemax="100" aria-valuenow="96" id="confProgressBar">
-                    <div class="conf-fill" id="confProgressFill" style="--conf-pct: 96%;"></div>
-                    <div class="conf-cursor" id="confProgressCursor" style="--conf-pct: 96%;"></div>
-                  </div>
-                </div>
-
-                <div class="pinch-readout">
-                  <span class="pinch-label" id="hudRateLabel">ENGINE</span>
-                  <span class="pinch-val" id="fpsCounter">60 FPS</span>
-                </div>
-              </div>
+          <!-- FLOATING AIR-DRAW TOOLBAR -->
+          <div class="floating-toolbar" role="toolbar" aria-label="Air-Draw tools">
+            <!-- Neon Color Swatches -->
+            <div class="swatch-group" role="group" aria-label="Neon brush color">
+              <button type="button" class="color-swatch active" data-color="#00f0ff" aria-label="Cyan" style="--sw: #00f0ff;"></button>
+              <button type="button" class="color-swatch" data-color="#ff2a85" aria-label="Magenta" style="--sw: #ff2a85;"></button>
+              <button type="button" class="color-swatch" data-color="#ffb020" aria-label="Amber" style="--sw: #ffb020;"></button>
+              <button type="button" class="color-swatch" data-color="#00ffa3" aria-label="Emerald" style="--sw: #00ffa3;"></button>
+              <button type="button" class="color-swatch" data-color="#ffffff" aria-label="White" style="--sw: #ffffff;"></button>
             </div>
 
-            <!-- AIR-CANVAS DRAWING TOOLBAR & AI DEMO SKETCHER -->
-            <div class="air-draw-dock" id="airDrawDock">
-              <div class="air-gesture-tips">
-                <span class="tip-pill"><strong>☝️ Index Finger</strong> Draw</span>
-                <span class="tip-pill"><strong>✊ Fist</strong> Lift Pen</span>
-                <span class="tip-pill"><strong>👍 Thumbs Up / Pause</strong> Snap to Shape</span>
-                <span class="tip-pill"><strong>✋ Open Palm</strong> Clear</span>
-                <span class="tip-pill muted">Mouse / Trackpad Drag Supported</span>
-              </div>
+            <span class="tb-divider" aria-hidden="true"></span>
 
-              <div class="air-controls-bar">
-                <!-- Ink Color Swatches -->
-                <div class="ink-palette" role="group" aria-label="Air pen ink color">
-                  <button type="button" class="ink-swatch active" data-ink="#00f0ff" aria-label="Cyan ink" style="--ink: #00f0ff;"></button>
-                  <button type="button" class="ink-swatch" data-ink="#00ffa3" aria-label="Emerald ink" style="--ink: #00ffa3;"></button>
-                  <button type="button" class="ink-swatch" data-ink="#ffb020" aria-label="Amber ink" style="--ink: #ffb020;"></button>
-                  <button type="button" class="ink-swatch" data-ink="#f43f5e" aria-label="Crimson ink" style="--ink: #f43f5e;"></button>
-                  <button type="button" class="ink-swatch" data-ink="#c084fc" aria-label="Violet ink" style="--ink: #c084fc;"></button>
-                </div>
+            <!-- Brush Size Slider -->
+            <label class="brush-size-control">
+              <i data-lucide="circle-dot" aria-hidden="true"></i>
+              <input type="range" id="brushSizeSlider" min="2" max="32" step="1" value="6" aria-label="Brush size">
+              <span id="brushSizeText">6px</span>
+            </label>
 
-                <button type="button" class="hud-toggle-chip" id="auto3dBtn" aria-pressed="false">
-                  <i data-lucide="boxes" aria-hidden="true"></i>
-                  <span>AUTO-3D EXTRUDE</span>
-                </button>
+            <span class="tb-divider" aria-hidden="true"></span>
 
-                <div class="air-action-group">
-                  <button type="button" class="air-btn primary" id="recognizeNowBtn">
-                    <i data-lucide="wand-sparkles" aria-hidden="true"></i>
-                    <span>RECOGNIZE &amp; SAVE</span>
-                  </button>
-                  <button type="button" class="air-btn accent-sec" id="extrudeCubeBtn">
-                    <i data-lucide="box" aria-hidden="true"></i>
-                    <span>MAKE 3D CUBE</span>
-                  </button>
-                  <button type="button" class="air-btn" id="undoStrokeBtn" aria-label="Undo last stroke">
-                    <i data-lucide="undo-2" aria-hidden="true"></i>
-                    <span>UNDO</span>
-                  </button>
-                  <button type="button" class="air-btn danger" id="clearCanvasBtn">
-                    <i data-lucide="eraser" aria-hidden="true"></i>
-                    <span>CLEAR</span>
-                  </button>
-                </div>
-              </div>
+            <!-- Undo & Clear -->
+            <button type="button" class="tb-btn" id="undoBtn" aria-label="Undo last stroke (Ctrl+Z)">
+              <i data-lucide="undo-2" aria-hidden="true"></i>
+              <span>Undo</span>
+            </button>
+            <button type="button" class="tb-btn danger" id="clearBtn" aria-label="Clear canvas">
+              <i data-lucide="trash-2" aria-hidden="true"></i>
+              <span>Clear</span>
+            </button>
 
-              <!-- 1-Click AI Hand Auto-Sketch Presets -->
-              <div class="demo-sketch-bar">
-                <span class="demo-sketch-label">AI FINGER SKETCH DEMO:</span>
-                <button type="button" class="sketch-preset-btn" data-sketch="cube">
-                  <i data-lucide="box" aria-hidden="true"></i>
-                  <span>Draw 3D Cube</span>
-                </button>
-                <button type="button" class="sketch-preset-btn" data-sketch="pyramid">
-                  <i data-lucide="triangle" aria-hidden="true"></i>
-                  <span>Draw 3D Pyramid</span>
-                </button>
-                <button type="button" class="sketch-preset-btn" data-sketch="sphere">
-                  <i data-lucide="globe" aria-hidden="true"></i>
-                  <span>Draw 3D Sphere</span>
-                </button>
-                <button type="button" class="sketch-preset-btn" data-sketch="star">
-                  <i data-lucide="star" aria-hidden="true"></i>
-                  <span>Draw 5-Pt Star</span>
-                </button>
-              </div>
+            <span class="tb-divider" aria-hidden="true"></span>
+
+            <!-- Background Mode Toggle -->
+            <button type="button" class="tb-btn" id="bgModeBtn" aria-label="Cycle canvas background mode">
+              <i data-lucide="layers" aria-hidden="true"></i>
+              <span id="bgModeLabel">Dark Grid</span>
+            </button>
+
+            <!-- Export PNG -->
+            <button type="button" class="tb-btn primary" id="exportPngBtn">
+              <i data-lucide="download" aria-hidden="true"></i>
+              <span>Export PNG</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT SIDEBAR: SPARKLINE & 21-POINT LANDMARK INSPECTOR -->
+      <aside class="sidebar sidebar-right" aria-label="Performance sparkline and 21-point landmark inspector">
+        <!-- Rolling FPS / Latency Sparkline -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h2><i data-lucide="activity" aria-hidden="true"></i> FPS &amp; Latency Sparkline</h2>
+            <span class="badge-mono" id="sparkFpsBadge">30 FPS</span>
+          </div>
+          <div class="sparkline-box">
+            <canvas id="sparklineCanvas" width="280" height="74"></canvas>
+            <div class="spark-legend">
+              <span><i class="dot-cyan" aria-hidden="true"></i> FPS (<strong id="sparkFpsVal">0</strong>)</span>
+              <span><i class="dot-emerald" aria-hidden="true"></i> Latency (<strong id="sparkLatVal">0.0 ms</strong>)</span>
+            </div>
+          </div>
+          <div class="mini-stat-row">
+            <div class="mini-stat">
+              <span>PALM SCALE</span>
+              <strong id="statPalmScale">0.000</strong>
+            </div>
+            <div class="mini-stat">
+              <span>PINCH RATIO</span>
+              <strong id="statPinchRatio">0.000</strong>
             </div>
           </div>
         </section>
 
-        <!-- PANEL 2: GESTURE MAPPING MATRIX -->
-        <section class="hud-panel mapping-panel" id="mappingCard" aria-labelledby="mappingHeading">
-          <div class="panel-header border-b">
-            <div class="panel-title-group">
-              <i data-lucide="grid-2x2" class="panel-icon" aria-hidden="true"></i>
-              <h2 id="mappingHeading">GESTURE COMMAND MATRIX</h2>
-            </div>
-            <span class="panel-hint">Active in CMD HUD mode &amp; keyboard shortcuts</span>
+        <!-- Live 21-Point Landmark Inspector (LM_00 to LM_20) -->
+        <section class="panel-card landmark-panel">
+          <div class="panel-head">
+            <h2><i data-lucide="crosshair" aria-hidden="true"></i> 21-Point Landmarks</h2>
+            <button type="button" class="copy-json-btn" id="copyJsonBtn">
+              <i data-lucide="copy" aria-hidden="true"></i>
+              <span id="copyJsonText">Copy JSON</span>
+            </button>
           </div>
-
-          <div class="gesture-grid" role="group" aria-label="Interactive gesture triggers">
-            <button type="button" class="gesture-cell active" id="cell-pinch" data-gesture="pinch">
-              <div class="cell-top">
-                <span class="cell-action-tag">SELECT</span>
-                <kbd class="cell-kbd">1 / 2</kbd>
-              </div>
-              <div class="cell-main">
-                <div class="cell-icon" aria-hidden="true"><i data-lucide="scan" aria-hidden="true"></i></div>
-                <div class="cell-text">
-                  <span class="gesture-name">Pinch</span>
-                  <span class="gesture-desc">Select Option / Signup</span>
-                </div>
-              </div>
-            </button>
-
-            <button type="button" class="gesture-cell" id="cell-thumbs-up" data-gesture="thumbs-up">
-              <div class="cell-top">
-                <span class="cell-action-tag success">CONFIRM / SNAP</span>
-                <kbd class="cell-kbd">Enter</kbd>
-              </div>
-              <div class="cell-main">
-                <div class="cell-icon" aria-hidden="true"><i data-lucide="thumbs-up" aria-hidden="true"></i></div>
-                <div class="cell-text">
-                  <span class="gesture-name">Thumbs Up</span>
-                  <span class="gesture-desc">Recognize Shape / Exec</span>
-                </div>
-              </div>
-            </button>
-
-            <button type="button" class="gesture-cell" id="cell-palm" data-gesture="palm">
-              <div class="cell-top">
-                <span class="cell-action-tag">CLEAR / MENU</span>
-                <kbd class="cell-kbd">M</kbd>
-              </div>
-              <div class="cell-main">
-                <div class="cell-icon" aria-hidden="true"><i data-lucide="hand" aria-hidden="true"></i></div>
-                <div class="cell-text">
-                  <span class="gesture-name">Open Palm</span>
-                  <span class="gesture-desc">Clear Canvas / Menu</span>
-                </div>
-              </div>
-            </button>
-
-            <button type="button" class="gesture-cell" id="cell-fist" data-gesture="fist">
-              <div class="cell-top">
-                <span class="cell-action-tag danger">LIFT PEN / ABORT</span>
-                <kbd class="cell-kbd">Esc</kbd>
-              </div>
-              <div class="cell-main">
-                <div class="cell-icon" aria-hidden="true"><i data-lucide="octagon-alert" aria-hidden="true"></i></div>
-                <div class="cell-text">
-                  <span class="gesture-name">Clenched Fist</span>
-                  <span class="gesture-desc">Lift Air Pen / Reset</span>
-                </div>
-              </div>
-            </button>
-
-            <button type="button" class="gesture-cell" id="cell-swipe-left" data-gesture="swipe-left">
-              <div class="cell-top">
-                <span class="cell-action-tag">AIR PEN / PREV</span>
-                <kbd class="cell-kbd">&larr;</kbd>
-              </div>
-              <div class="cell-main">
-                <div class="cell-icon" aria-hidden="true"><i data-lucide="pen-tool" aria-hidden="true"></i></div>
-                <div class="cell-text">
-                  <span class="gesture-name">Index Point</span>
-                  <span class="gesture-desc">Draw Stroke / Prev</span>
-                </div>
-              </div>
-            </button>
-
-            <button type="button" class="gesture-cell" id="cell-swipe-right" data-gesture="swipe-right">
-              <div class="cell-top">
-                <span class="cell-action-tag">NEXT</span>
-                <kbd class="cell-kbd">&rarr;</kbd>
-              </div>
-              <div class="cell-main">
-                <div class="cell-icon" aria-hidden="true"><i data-lucide="arrow-right-circle" aria-hidden="true"></i></div>
-                <div class="cell-text">
-                  <span class="gesture-name">Swipe Right</span>
-                  <span class="gesture-desc">Next Target / Option 2</span>
-                </div>
-              </div>
-            </button>
+          <div class="landmark-table-head">
+            <span>ID / JOINT</span>
+            <span>X</span>
+            <span>Y</span>
+            <span>Z</span>
+          </div>
+          <div class="landmark-list" id="landmarkList" role="region" aria-label="Live 21-point coordinates" tabindex="0">
+            <!-- Populated LM_00 .. LM_20 by app.js -->
           </div>
         </section>
-      </div>
-
-      <!-- RIGHT ZONE: RECENT DRAWN SHAPES + KINEMATICS + TERMINAL -->
-      <div class="cockpit-secondary">
-        <!-- PANEL 3A: RECENT DRAWN CREATIONS MINI-VAULT (LIVE SYNCED WITH DASHBOARD) -->
-        <section class="hud-panel mini-vault-panel" aria-labelledby="miniVaultHeading">
-          <div class="panel-header border-b">
-            <div class="panel-title-group">
-              <i data-lucide="layers" class="panel-icon" aria-hidden="true"></i>
-              <h2 id="miniVaultHeading">DRAWN SHAPES FEED</h2>
-            </div>
-            <a href="dashboard.html" class="open-dashboard-pill">
-              <span>OPEN FULL DASHBOARD</span>
-              <i data-lucide="arrow-up-right" aria-hidden="true"></i>
-            </a>
-          </div>
-
-          <div class="mini-vault-grid" id="miniVaultGrid">
-            <!-- Populated dynamically with live rotating 3D holographic previews -->
-          </div>
-        </section>
-
-        <!-- PANEL 3B: KINEMATIC TELEMETRY & BIOMETRICS -->
-        <section class="hud-panel kinematics-panel" aria-labelledby="kinematicsHeading">
-          <div class="panel-header border-b">
-            <div class="panel-title-group">
-              <i data-lucide="activity" class="panel-icon" aria-hidden="true"></i>
-              <h2 id="kinematicsHeading">KINEMATIC VECTOR TELEMETRY</h2>
-            </div>
-            <span class="telemetry-live-tag" id="wsStatusText">LOCAL ENGINE</span>
-          </div>
-
-          <div class="kinematics-body">
-            <div class="finger-telemetry-block">
-              <div class="subpanel-label">
-                <span>DIGIT EXTENSION VECTORS</span>
-                <span class="subpanel-unit">0&ndash;100%</span>
-              </div>
-              <div class="finger-bars" id="fingerBars">
-                <div class="finger-col">
-                  <div class="finger-track"><div class="finger-fill" id="fingerBar0" style="--ext-pct: 20%;"></div></div>
-                  <span class="finger-name">THM</span>
-                  <span class="finger-val" id="fingerVal0">20%</span>
-                </div>
-                <div class="finger-col">
-                  <div class="finger-track"><div class="finger-fill" id="fingerBar1" style="--ext-pct: 95%;"></div></div>
-                  <span class="finger-name">IDX</span>
-                  <span class="finger-val" id="fingerVal1">95%</span>
-                </div>
-                <div class="finger-col">
-                  <div class="finger-track"><div class="finger-fill" id="fingerBar2" style="--ext-pct: 14%;"></div></div>
-                  <span class="finger-name">MID</span>
-                  <span class="finger-val" id="fingerVal2">14%</span>
-                </div>
-                <div class="finger-col">
-                  <div class="finger-track"><div class="finger-fill" id="fingerBar3" style="--ext-pct: 12%;"></div></div>
-                  <span class="finger-name">RNG</span>
-                  <span class="finger-val" id="fingerVal3">12%</span>
-                </div>
-                <div class="finger-col">
-                  <div class="finger-track"><div class="finger-fill" id="fingerBar4" style="--ext-pct: 10%;"></div></div>
-                  <span class="finger-name">PNK</span>
-                  <span class="finger-val" id="fingerVal4">10%</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="metrics-mini-grid">
-              <div class="metric-tile">
-                <span class="metric-label">WRIST VELOCITY</span>
-                <strong class="metric-value accent" id="hudVelocity">45 mm/s</strong>
-              </div>
-              <div class="metric-tile">
-                <span class="metric-label">VECTOR ANGLE</span>
-                <strong class="metric-value" id="hudAngle">78&deg;</strong>
-              </div>
-              <div class="metric-tile">
-                <span class="metric-label">PINCH APERTURE</span>
-                <strong class="metric-value" id="hudPinchDist">0.540</strong>
-              </div>
-              <div class="metric-tile">
-                <span class="metric-label">ARM FATIGUE</span>
-                <div class="fatigue-inline">
-                  <strong class="metric-value" id="armFatigue">LOW</strong>
-                  <span class="fatigue-pct" id="armFatiguePct">12%</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="waveform-panel">
-              <div class="waveform-header">
-                <span>KINEMATIC OSCILLOSCOPE</span>
-                <div class="waveform-legend">
-                  <span class="legend-item"><i class="legend-line velocity" aria-hidden="true"></i>Velocity</span>
-                  <span class="legend-item"><i class="legend-line aperture" aria-hidden="true"></i>Aperture</span>
-                </div>
-              </div>
-              <canvas id="waveformCanvas" width="420" height="64"></canvas>
-            </div>
-          </div>
-        </section>
-
-        <!-- PANEL 4: INTERACTIVE NEURAL COMMAND TERMINAL -->
-        <section class="hud-panel terminal-panel" id="terminalCard" aria-labelledby="terminalHeading">
-          <div class="panel-header border-b">
-            <div class="panel-title-group">
-              <i data-lucide="terminal" class="panel-icon" aria-hidden="true"></i>
-              <h2 id="terminalHeading">NEURAL EVENT &amp; SHAPE LOG</h2>
-            </div>
-            <div class="terminal-header-actions">
-              <span class="event-count-badge" id="eventCountBadge">3 EVENTS</span>
-              <button type="button" class="ghost-xs-btn" id="clearTerminalBtn">
-                <i data-lucide="trash-2" aria-hidden="true"></i>
-                <span>CLEAR</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="active-command-banner">
-            <div class="active-command-info">
-              <span class="selected-label">LAST RECOGNIZED OBJECT / PAYLOAD</span>
-              <div class="selected-command-glow" id="selectedCommandDisplay">AIR-CANVAS READY</div>
-            </div>
-            <a href="dashboard.html" class="exec-payload-btn">
-              <i data-lucide="external-link" aria-hidden="true"></i>
-              <span>VAULT</span>
-            </a>
-          </div>
-
-          <div class="terminal-body" id="terminalLog" role="log" aria-live="polite" aria-label="Terminal command output" tabindex="0">
-            <div class="term-entry sys">
-              <span class="term-time">00:00:00</span>
-              <span class="term-tag">SYS</span>
-              <span class="term-msg">VisionAI Spatial Air-Canvas &amp; 3D Polyhedral Engine initialized.</span>
-            </div>
-            <div class="term-entry info">
-              <span class="term-time">00:00:01</span>
-              <span class="term-tag">DRAW</span>
-              <span class="term-msg">Point index finger (or drag mouse) to sketch a 3D Cube, Pyramid, Circle, or Star!</span>
-            </div>
-          </div>
-
-          <form class="terminal-input-form" id="terminalForm">
-            <label for="terminalInput" class="term-prompt-char" aria-label="Command input">&gt;</label>
-            <input
-              type="text"
-              id="terminalInput"
-              class="terminal-input"
-              placeholder="Type command (sketch cube, sketch star, dashboard, help, clear)..."
-              autocomplete="off"
-              spellcheck="false"
-            >
-            <button type="submit" class="term-submit-btn">RUN</button>
-          </form>
-        </section>
-      </div>
+      </aside>
     </main>
-
-    <!-- FOOTER TELEMETRY STATUS BAR -->
-    <footer class="hud-status-bar" id="statusBar">
-      <div class="status-cluster">
-        <div class="status-item">
-          <span class="status-key">SYSTEM STATUS:</span>
-          <span class="status-val active" id="sysStatus">SIMULATION</span>
-        </div>
-        <span class="status-divider" aria-hidden="true">|</span>
-        <div class="status-item">
-          <span class="status-key">STUDIO MODE:</span>
-          <span class="status-val active" id="gestureMode">AIR DRAW</span>
-        </div>
-        <span class="status-divider" aria-hidden="true">|</span>
-        <div class="status-item">
-          <span class="status-key">ACTIVE HAND:</span>
-          <span class="status-val" id="activeHand">RIGHT</span>
-        </div>
-        <span class="status-divider" aria-hidden="true">|</span>
-        <div class="status-item">
-          <span class="status-key">UPTIME:</span>
-          <span class="status-val" id="sessionUptime">00:00:00</span>
-        </div>
-      </div>
-
-      <div class="status-shortcuts">
-        <span>DRAW:</span>
-        <kbd>Drag</kbd>
-        <span>SNAP:</span>
-        <kbd>Enter</kbd>
-        <span>3D CUBE:</span>
-        <kbd>C</kbd>
-        <span>CLEAR:</span>
-        <kbd>Backspace</kbd>
-      </div>
-    </footer>
   </div>
 
-  <!-- NATIVE MODAL DIALOG: OPERATOR & AIR-DRAWING GUIDE -->
-  <dialog class="hud-dialog" id="guideModal" closedby="any" aria-labelledby="guideModalTitle">
-    <div class="dialog-surface">
-      <div class="dialog-header">
-        <div class="dialog-title-wrap">
-          <i data-lucide="sparkles" class="dialog-icon" aria-hidden="true"></i>
-          <h1 id="guideModalTitle">AIR-CANVAS 3D SHAPE &amp; GESTURE GUIDE</h1>
-        </div>
-        <form method="dialog">
-          <button type="submit" class="dialog-close-btn" value="close" aria-label="Close operator guide">
-            <i data-lucide="x" aria-hidden="true"></i>
-          </button>
-        </form>
-      </div>
-
-      <div class="dialog-body">
-        <p class="dialog-intro">
-          In <strong>AIR DRAW</strong> mode, your index fingertip acts as a spatial neon pen. Sketch a <strong>Cube</strong> (either in one continuous wireframe path or multiple strokes), <strong>Pyramid</strong>, <strong>Sphere</strong>, <strong>Square</strong>, <strong>Triangle</strong>, <strong>Circle</strong>, or <strong>Star</strong>. Every recognized creation snaps into a glowing hologram on screen and syncs live to the <strong>Shapes Dashboard</strong>.
-        </p>
-
-        <div class="guide-grid">
-          <div class="guide-card">
-            <div class="guide-card-head">
-              <span class="guide-badge">PEN DOWN</span>
-              <kbd>☝️ Index</kbd>
-            </div>
-            <strong>Extend Index Finger (or Mouse Drag)</strong>
-            <p>Hold only your index finger extended to draw glowing strokes across the Air Canvas.</p>
-          </div>
-
-          <div class="guide-card">
-            <div class="guide-card-head">
-              <span class="guide-badge">LIFT PEN</span>
-              <kbd>✊ Fist</kbd>
-            </div>
-            <strong>Curl Fingers to Lift Pen</strong>
-            <p>Fold your index finger into a fist to lift the pen between faces when drawing a multi-stroke 3D Cube.</p>
-          </div>
-
-          <div class="guide-card">
-            <div class="guide-card-head">
-              <span class="guide-badge success">RECOGNIZE</span>
-              <kbd>👍 / Enter</kbd>
-            </div>
-            <strong>Thumbs Up or Pause 1.5s</strong>
-            <p>Transforms your raw finger sketch into a rotating 3D Hologram on screen and saves it to the Dashboard.</p>
-          </div>
-
-          <div class="guide-card">
-            <div class="guide-card-head">
-              <span class="guide-badge">3D EXTRUDE</span>
-              <kbd>C</kbd>
-            </div>
-            <strong>Auto-3D or Make 3D Cube</strong>
-            <p>Draw a full wireframe cube directly, or sketch a quick 2D square and extrude it into a rotating 3D Cube.</p>
-          </div>
-
-          <div class="guide-card">
-            <div class="guide-card-head">
-              <span class="guide-badge danger">CLEAR</span>
-              <kbd>✋ Palm</kbd>
-            </div>
-            <strong>Open All Five Fingers</strong>
-            <p>Hold an Open Palm (or click Clear) to wipe the Air Canvas and start your next creation.</p>
-          </div>
-
-          <div class="guide-card">
-            <div class="guide-card-head">
-              <span class="guide-badge">VAULT</span>
-              <kbd>/dashboard</kbd>
-            </div>
-            <strong>Separate Shapes Dashboard</strong>
-            <p>Open Shapes Dashboard in a new tab or click it in the header to inspect, spin in 3D, and export your creations.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="dialog-footer">
-        <span class="dialog-footnote">Press <kbd>Esc</kbd> or click outside panel to dismiss</span>
-        <form method="dialog">
-          <button type="submit" class="primary-dialog-btn" id="modalOkBtn" value="ok" autofocus>START DRAWING</button>
-        </form>
-      </div>
-    </div>
-  </dialog>
-
-  <script src="shape_renderer.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

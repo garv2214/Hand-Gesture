@@ -870,9 +870,10 @@
 
   let wsRetryCount = 0;
   function connectWebSocket() {
-    if (!window.location.host) {
+    const host = window.location.hostname || '';
+    if (!window.location.host || host.endsWith('github.io') || host.endsWith('vercel.app')) {
       wsConnBadge?.classList.add('connected');
-      if (wsConnText) wsConnText.textContent = 'EDGE ENGINE (LOCAL)';
+      if (wsConnText) wsConnText.textContent = 'EDGE ENGINE (LIVE)';
       return;
     }
     try {
