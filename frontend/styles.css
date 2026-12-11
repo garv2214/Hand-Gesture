@@ -92,20 +92,23 @@ body {
 }
 
 .brand-mark {
-  inline-size: 38px;
-  block-size: 38px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(0, 240, 255, 0.04));
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 11px;
+  background: #070b13;
   border: 1px solid rgba(0, 240, 255, 0.45);
-  color: var(--cyan);
+  overflow: clip;
   display: grid;
   place-items: center;
-  box-shadow: 0 0 16px rgba(0, 240, 255, 0.2);
+  flex-shrink: 0;
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.24), 0 0 10px rgba(255, 42, 133, 0.16);
 }
 
-.brand-mark svg {
-  inline-size: 20px;
-  block-size: 20px;
+.brand-logo-img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
 }
 
 .brand-text h1 {
