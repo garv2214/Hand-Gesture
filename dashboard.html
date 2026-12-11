@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="cyan">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VisionAI | Drawn Shapes Vault &amp; 3D Hologram Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- TOP COMMAND HEADER + PRIMARY NAVIGATION -->
+    <header class="topbar">
+      <div class="brand-cluster">
+        <div class="brand-emblem" aria-hidden="true">
+          <i data-lucide="layout-grid" aria-hidden="true"></i>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1>VisionAI Vault</h1>
+            <span class="version-pill">LIVE SYNC</span>
+          </div>
+          <p class="brand-subtitle">DRAWN SHAPES GALLERY &amp; 3D HOLOGRAM INSPECTOR</p>
+        </div>
+      </div>
+
+      <!-- PRIMARY VIEW NAVIGATION -->
+      <nav class="primary-nav" aria-label="Primary views">
+        <a href="index.html" class="nav-link">
+          <i data-lucide="pen-tool" aria-hidden="true"></i>
+          <span>AIR DRAW &amp; HUD</span>
+        </a>
+        <a href="dashboard.html" class="nav-link" aria-current="page">
+          <i data-lucide="layout-grid" aria-hidden="true"></i>
+          <span>SHAPES DASHBOARD</span>
+          <span class="nav-count-badge" id="dashNavCount">0</span>
+        </a>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="telemetry-chip">
+          <span class="chip-dot synced" id="dashSyncDot" aria-hidden="true"></span>
+          <span class="chip-label">FEED:</span>
+          <span class="chip-val" id="dashSyncStatus">REAL-TIME SYNC</span>
+        </div>
+
+        <div class="theme-switcher" role="group" aria-label="HUD accent theme">
+          <button type="button" class="theme-swatch active" data-theme-target="cyan" aria-label="Cyber Cyan theme" aria-pressed="true">
+            <span class="swatch-dot cyan" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme-target="emerald" aria-label="Matrix Emerald theme" aria-pressed="false">
+            <span class="swatch-dot emerald" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme-target="amber" aria-label="Tactical Amber theme" aria-pressed="false">
+            <span class="swatch-dot amber" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme-target="violet" aria-label="Neural Violet theme" aria-pressed="false">
+            <span class="swatch-dot violet" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <a href="index.html" class="primary-cam-btn" style="text-decoration: none;">
+          <i data-lucide="plus" class="cam-btn-icon" aria-hidden="true"></i>
+          <span>DRAW NEW SHAPE</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- MAIN DASHBOARD BODY -->
+    <main class="dashboard-main">
+      <!-- 4-CARD ANALYTICS KPI STRIP -->
+      <section class="kpi-strip" aria-label="Drawn shapes analytics summary">
+        <div class="kpi-card">
+          <div class="kpi-copy">
+            <span class="kpi-label">TOTAL DRAWN CREATIONS</span>
+            <strong class="kpi-value accent" id="kpiTotalCount">0</strong>
+          </div>
+          <div class="kpi-icon-box" aria-hidden="true"><i data-lucide="layers" aria-hidden="true"></i></div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-copy">
+            <span class="kpi-label">3D HOLOGRAM OBJECTS</span>
+            <strong class="kpi-value" id="kpi3dCount">0</strong>
+          </div>
+          <div class="kpi-icon-box" aria-hidden="true"><i data-lucide="box" aria-hidden="true"></i></div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-copy">
+            <span class="kpi-label">AVG RECOGNITION MATCH</span>
+            <strong class="kpi-value" id="kpiAvgConf">0%</strong>
+          </div>
+          <div class="kpi-icon-box" aria-hidden="true"><i data-lucide="sparkles" aria-hidden="true"></i></div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-copy">
+            <span class="kpi-label">FINGER STROKES CAPTURED</span>
+            <strong class="kpi-value" id="kpiTotalStrokes">0</strong>
+          </div>
+          <div class="kpi-icon-box" aria-hidden="true"><i data-lucide="pen-tool" aria-hidden="true"></i></div>
+        </div>
+      </section>
+
+      <!-- FILTER & DISPLAY TOOLBAR -->
+      <section class="hud-panel vault-toolbar-panel" aria-label="Filter and manage saved shapes">
+        <div class="filter-pills" role="group" aria-label="Filter by geometry type">
+          <button type="button" class="filter-pill active" data-filter="all">ALL SHAPES</button>
+          <button type="button" class="filter-pill" data-filter="cube">3D CUBES</button>
+          <button type="button" class="filter-pill" data-filter="pyramid">3D PYRAMIDS</button>
+          <button type="button" class="filter-pill" data-filter="sphere">3D SPHERES</button>
+          <button type="button" class="filter-pill" data-filter="2d">2D VECTORS</button>
+        </div>
+
+        <div class="vault-toolbar-actions">
+          <button type="button" class="air-btn" id="toggleRenderModeBtn">
+            <i data-lucide="eye" aria-hidden="true"></i>
+            <span id="renderModeLabel">VIEW: HOLOGRAM + TRACE</span>
+          </button>
+          <button type="button" class="air-btn accent-sec" id="seedDemoShapesBtn">
+            <i data-lucide="box" aria-hidden="true"></i>
+            <span>+ SAMPLE 3D CUBE</span>
+          </button>
+          <button type="button" class="air-btn" id="exportVaultBtn">
+            <i data-lucide="download" aria-hidden="true"></i>
+            <span>EXPORT JSON</span>
+          </button>
+          <button type="button" class="air-btn danger" id="clearVaultBtn">
+            <i data-lucide="trash-2" aria-hidden="true"></i>
+            <span>CLEAR VAULT</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- CREATIONS GALLERY GRID -->
+      <section class="vault-gallery-grid" id="vaultGalleryGrid" aria-label="Saved drawn shapes gallery">
+        <!-- Populated dynamically by dashboard.js -->
+      </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="hud-status-bar">
+      <div class="status-cluster">
+        <div class="status-item">
+          <span class="status-key">VAULT STORAGE:</span>
+          <span class="status-val active">PERSISTENT + LIVE SYNC</span>
+        </div>
+        <span class="status-divider" aria-hidden="true">|</span>
+        <div class="status-item">
+          <span class="status-key">3D ENGINE:</span>
+          <span class="status-val">PERSPECTIVE WIREFRAME PROJECTION</span>
+        </div>
+      </div>
+      <div class="status-shortcuts">
+        <span>TIP: Open Air Draw Studio &amp; Shapes Dashboard side-by-side to watch drawn shapes appear live!</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- INTERACTIVE 360° 3D HOLOGRAM INSPECTOR MODAL -->
+  <dialog class="hud-dialog" id="inspectorModal" closedby="any" aria-labelledby="inspectorTitle">
+    <div class="dialog-surface">
+      <div class="dialog-header">
+        <div class="dialog-title-wrap">
+          <i data-lucide="box" class="dialog-icon" aria-hidden="true"></i>
+          <h1 id="inspectorTitle">3D HOLOGRAM INSPECTOR</h1>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="dialog-close-btn" value="close" aria-label="Close 3D inspector">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </form>
+      </div>
+
+      <div class="dialog-body">
+        <div class="inspector-stage-wrap" id="inspectorStageWrap">
+          <canvas id="inspectorCanvas" width="620" height="380"></canvas>
+          <div class="inspector-hint-overlay">Drag anywhere on stage to rotate 3D pitch &amp; yaw</div>
+        </div>
+
+        <div class="inspector-meta-row" id="inspectorMetaRow">
+          <span id="inspectorStatsText">Confidence: 96% &bull; Strokes: 3</span>
+          <span id="inspectorCreatedText">--</span>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <div class="air-action-group">
+          <button type="button" class="air-btn accent-sec" id="inspectorMakeCubeBtn">
+            <i data-lucide="box" aria-hidden="true"></i>
+            <span>CONVERT TO 3D CUBE</span>
+          </button>
+          <button type="button" class="air-btn" id="inspectorDownloadPngBtn">
+            <i data-lucide="image-down" aria-hidden="true"></i>
+            <span>DOWNLOAD PNG</span>
+          </button>
+          <button type="button" class="air-btn danger" id="inspectorDeleteBtn">
+            <i data-lucide="trash-2" aria-hidden="true"></i>
+            <span>DELETE</span>
+          </button>
+        </div>
+
+        <form method="dialog">
+          <button type="submit" class="primary-dialog-btn" value="close" autofocus>DONE</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="shape_renderer.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

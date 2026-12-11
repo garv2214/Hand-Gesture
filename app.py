@@ -4,6 +4,7 @@ import mediapipe as mp
 import numpy as np
 import streamlit as st
 from typing import Any
+from gesture_engine import GestureEngine
 
 av = importlib.import_module("av")
 
@@ -52,49 +53,30 @@ class HandGestureRecognizer:
     self.mp_hands = mp.solutions.hands
     self.hands = self.mp_hands.Hands(
         static_image_mode=False,
-        max_num_hands=2,
-        model_complexity=0,
-        min_detection_confidence=0.7,
-        min_tracking_confidence=0.5,
+        max_num_hands=1,
+        model_complexity=1,
+        min_detection_confidence=0.65,
+        min_tracking_confidence=0.65,
     )
     self.mp_draw = mp.solutions.drawing_utils
+    self.engine = GestureEngine()
 
-  def recognize_gesture(self, hand_landmarks) -> str:
-    points = np.array(
-        [[lm.x, lm.y, lm.z] for lm in hand_landmarks.landmark], dtype=np.float32
-    )
-    fingers_up = []
-    # Thumb
-    fingers_up.append(1 if points[4][0] > points[3][0] else 0)
-    # 4 Fingers
-    for tip, pip in [(8, 6), (12, 10), (16, 14), (20, 18)]:
-      fingers_up.append(1 if points[tip][1] < points[pip][1] else 0)
-
-    finger_sum = sum(fingers_up)
-    wrist = points[0, :2]
-    middle_mcp = points[9, :2]
-    palm_size = (
-        float(np.linalg.norm(wrist - middle_mcp) / np.linalg.norm(wrist))
-        if np.linalg.norm(wrist) > 0
-        else 0.0
-    )
-
-    if finger_sum == 0:
-      return "Fist"
-    elif finger_sum == 5 and palm_size > 0.3:
-      return "Open Hand"
-    elif fingers_up == [0, 1, 1, 0, 0]:
-      return "Peace Sign"
-    elif fingers_up == [1, 0, 0, 0, 0] and points[4][1] < points[3][1]:
-      return "Thumbs Up"
-    elif fingers_up == [0, 1, 0, 0, 0]:
-      return "Point"
-    elif finger_sum == 5 and palm_size < 0.2:
-      return "Small Hand"
-    elif fingers_up == [0, 1, 1, 1, 0]:
-      return "Three Fingers"
-    else:
-      return "Active Gesture"
+  def recognize_gesture(self, hand_landmarks, aspect_ratio: float = 4.0 / 3.0) -> str:
+    landmarks = [
+        {"x": lm.x, "y": lm.y, "z": lm.z} for lm in hand_landmarks.landmark
+    ]
+    res = self.engine.classify_landmarks(landmarks, aspect_ratio=aspect_ratio)
+    names = {
+        "pinch": "Pinch (Select)",
+        "thumbs-up": "Thumbs Up",
+        "palm": "Open Hand",
+        "fist": "Fist",
+        "swipe-left": "Point / Swipe Left",
+        "swipe-right": "Point / Swipe Right",
+        "peace": "Peace Sign",
+        "neutral": "Neutral / Tracked",
+    }
+    return names.get(res["gesture"], res["gesture_label"])
 
 
 # --- Sidebar Design ---
