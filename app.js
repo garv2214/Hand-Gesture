@@ -11,6 +11,222 @@
 
   if (window.lucide) window.lucide.createIcons();
 
+  // =========================================================================
+  // 1. TACTILE CLICK SOUND ENGINE (Web Audio API — VisualSearch/PixelTrace Parity)
+  // =========================================================================
+  class ClickSoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.enabled = localStorage.getItem('ha_sound') !== 'off';
+    }
+
+    _ensureContext() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    play(variant = 'soft') {
+      if (!this.enabled) return;
+      this._ensureContext();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime;
+
+      if (variant === 'confirm' || variant === 'clear') {
+        const notes = variant === 'confirm' ? [660, 990] : [520, 320];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          const t0 = now + idx * 0.055;
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.05, t0);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.09);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.095);
+        });
+        return;
+      }
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const filter = this.ctx.createBiquadFilter();
+
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(1.8, now);
+
+      if (variant === 'primary') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(760, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.038);
+        filter.frequency.setValueAtTime(1400, now);
+        gain.gain.setValueAtTime(0.085, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.044);
+      } else if (variant === 'toggle') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.032);
+        filter.frequency.setValueAtTime(1700, now);
+        gain.gain.setValueAtTime(0.068, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.036);
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(800, now);
+        osc.frequency.exponentialRampToValueAtTime(250, now + 0.025);
+        filter.frequency.setValueAtTime(1450, now);
+        gain.gain.setValueAtTime(0.058, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.029);
+      }
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+
+    setEnabled(val) {
+      this.enabled = Boolean(val);
+      localStorage.setItem('ha_sound', this.enabled ? 'on' : 'off');
+    }
+  }
+
+  const clickAudio = new ClickSoundEngine();
+
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target.closest(
+      'button, a, select, input[type="range"], .color-swatch, .mode-tab, .sim-pose-btn, .tb-btn, .copy-json-btn, .icon-toggle'
+    );
+    if (!target) return;
+    const variant =
+      target.dataset.clickSound ||
+      (target.classList.contains('primary') || target.classList.contains('webcam-btn') ? 'primary' : 'soft');
+    clickAudio.play(variant);
+  });
+
+  // =========================================================================
+  // 2. FULL-VIEWPORT HAND.AI OPENING SEQUENCE CONTROLLER
+  // =========================================================================
+  const htmlEl = document.documentElement;
+  const bodyEl = document.body;
+  const introEl = document.getElementById('handaiIntro');
+  const brandReplayBtn = document.getElementById('brandReplayBtn');
+  const soundToggleBtn = document.getElementById('soundToggleBtn');
+  const themeToggleBtn = document.getElementById('themeToggleBtn');
+
+  let introFadeTimer = null;
+  let introDoneTimer = null;
+  let introActive = false;
+
+  function clearIntroTimers() {
+    if (introFadeTimer) {
+      window.clearTimeout(introFadeTimer);
+      introFadeTimer = null;
+    }
+    if (introDoneTimer) {
+      window.clearTimeout(introDoneTimer);
+      introDoneTimer = null;
+    }
+  }
+
+  function finishIntroImmediate() {
+    clearIntroTimers();
+    introActive = false;
+    if (introEl) {
+      introEl.classList.remove('is-playing', 'is-exiting');
+      introEl.classList.add('is-hidden');
+    }
+    bodyEl.classList.remove('is-intro-active');
+    bodyEl.classList.add('is-workspace-ready');
+  }
+
+  function dismissIntro(fast = false) {
+    if (!introEl || !introActive) return;
+    clearIntroTimers();
+    introActive = false;
+    clickAudio.play('soft');
+    introEl.classList.add('is-exiting');
+    introDoneTimer = window.setTimeout(() => {
+      introEl.classList.remove('is-playing', 'is-exiting');
+      introEl.classList.add('is-hidden');
+      bodyEl.classList.remove('is-intro-active');
+      bodyEl.classList.add('is-workspace-ready');
+    }, fast ? 240 : 520);
+  }
+
+  function playIntroSequence() {
+    if (!introEl) {
+      bodyEl.classList.remove('is-intro-active');
+      bodyEl.classList.add('is-workspace-ready');
+      return;
+    }
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      finishIntroImmediate();
+      return;
+    }
+
+    clearIntroTimers();
+    introActive = true;
+    bodyEl.classList.add('is-intro-active');
+    bodyEl.classList.remove('is-workspace-ready');
+
+    introEl.classList.remove('is-hidden', 'is-exiting', 'is-playing');
+    void introEl.offsetWidth;
+    introEl.classList.add('is-playing');
+
+    introFadeTimer = window.setTimeout(() => {
+      if (introActive) introEl.classList.add('is-exiting');
+    }, 1950);
+
+    introDoneTimer = window.setTimeout(() => {
+      introActive = false;
+      introEl.classList.remove('is-playing', 'is-exiting');
+      introEl.classList.add('is-hidden');
+      bodyEl.classList.remove('is-intro-active');
+      bodyEl.classList.add('is-workspace-ready');
+    }, 2500);
+  }
+
+  if (introEl) introEl.addEventListener('click', () => dismissIntro(true));
+  if (brandReplayBtn) brandReplayBtn.addEventListener('click', () => playIntroSequence());
+
+  // Sound & Theme Toggle Wiring
+  function syncSoundButton() {
+    if (!soundToggleBtn) return;
+    soundToggleBtn.classList.toggle('is-muted', !clickAudio.enabled);
+    soundToggleBtn.setAttribute('aria-pressed', String(clickAudio.enabled));
+    soundToggleBtn.title = clickAudio.enabled ? 'Mute click sounds' : 'Enable click sounds';
+  }
+  syncSoundButton();
+
+  soundToggleBtn?.addEventListener('click', () => {
+    const next = !clickAudio.enabled;
+    clickAudio.setEnabled(next);
+    syncSoundButton();
+    if (next) clickAudio.play('toggle');
+  });
+
+  function applyTheme(theme) {
+    const t = theme === 'light' ? 'light' : 'dark';
+    htmlEl.setAttribute('data-theme', t);
+    localStorage.setItem('ha_theme', t);
+    themeToggleBtn?.setAttribute('aria-pressed', String(t === 'dark'));
+  }
+  applyTheme(localStorage.getItem('ha_theme') || 'dark');
+
+  themeToggleBtn?.addEventListener('click', () => {
+    const current = htmlEl.getAttribute('data-theme') || 'dark';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  });
+
   // --- Constants ---
   const LANDMARK_LABELS = [
     'WRIST',
@@ -32,7 +248,7 @@
 
   const CORE_GESTURES = ['INDEX_POINT', 'VICTORY', 'PINCH', 'OPEN_PALM', 'FIST', 'THUMBS_UP'];
   const BG_MODES = [
-    { key: 'dark-grid', label: 'Dark Grid', cls: 'bg-dark-grid' },
+    { key: 'dark-grid', label: 'Obsidian Grid', cls: 'bg-dark-grid' },
     { key: 'whiteboard', label: 'Whiteboard', cls: 'bg-whiteboard' },
     { key: 'webcam', label: 'AR Webcam', cls: 'bg-webcam' },
   ];
@@ -112,7 +328,7 @@
   let autoTourActive = false;
   let autoTourPhase = 0;
 
-  let brushColor = '#00f0ff';
+  let brushColor = '#fbbf24';
   let brushSize = 6;
   let touchpadMargin = 0.15;
   let oneEuroMinCutoff = 1.2;
@@ -478,6 +694,7 @@
     if (strokes.length > 0) {
       strokes.pop();
       redrawAllStrokes();
+      clickAudio.play('clear');
       showToast('UNDO STROKE');
     }
   }
@@ -486,7 +703,10 @@
     strokes.length = 0;
     activeStroke = null;
     inkCtx.clearRect(0, 0, vpWidth, vpHeight);
-    if (notify) showToast('CANVAS CLEARED');
+    if (notify) {
+      clickAudio.play('clear');
+      showToast('CANVAS CLEARED');
+    }
   }
 
   function exportCanvasPng() {
@@ -498,19 +718,25 @@
 
     const bgKey = BG_MODES[bgModeIdx].key;
     if (bgKey === 'whiteboard') {
-      octx.fillStyle = '#f8fafc';
+      octx.fillStyle = '#faf7f0';
       octx.fillRect(0, 0, vpWidth, vpHeight);
     } else if (bgKey === 'webcam' && isWebcamActive) {
       octx.drawImage(bgCanvas, 0, 0, vpWidth, vpHeight);
     } else {
-      octx.fillStyle = '#060911';
+      octx.fillStyle = '#0c0804';
       octx.fillRect(0, 0, vpWidth, vpHeight);
-      octx.strokeStyle = 'rgba(0, 240, 255, 0.06)';
+      const grad = octx.createRadialGradient(vpWidth * 0.5, vpHeight * 0.45, 20, vpWidth * 0.5, vpHeight * 0.45, Math.max(vpWidth, vpHeight) * 0.65);
+      grad.addColorStop(0, 'rgba(245, 158, 11, 0.14)');
+      grad.addColorStop(1, 'rgba(12, 8, 4, 0)');
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, vpWidth, vpHeight);
+
+      octx.strokeStyle = 'rgba(251, 191, 36, 0.06)';
       octx.lineWidth = 1;
-      for (let x = 0; x < vpWidth; x += 28) {
+      for (let x = 0; x < vpWidth; x += 30) {
         octx.beginPath(); octx.moveTo(x, 0); octx.lineTo(x, vpHeight); octx.stroke();
       }
-      for (let y = 0; y < vpHeight; y += 28) {
+      for (let y = 0; y < vpHeight; y += 30) {
         octx.beginPath(); octx.moveTo(0, y); octx.lineTo(vpWidth, y); octx.stroke();
       }
     }
@@ -520,6 +746,7 @@
     link.download = `hand-ai-air-canvas-${Date.now()}.png`;
     link.href = out.toDataURL('image/png');
     link.click();
+    clickAudio.play('confirm');
     showToast('SNAPSHOT EXPORTED (PNG)');
   }
 
@@ -543,25 +770,27 @@
       const mh = (1 - 2 * margin) * vpHeight;
 
       hudCtx.save();
-      hudCtx.strokeStyle = 'rgba(0, 240, 255, 0.35)';
+      hudCtx.strokeStyle = 'rgba(251, 191, 36, 0.36)';
       hudCtx.lineWidth = 1.2;
       hudCtx.setLineDash([6, 6]);
       hudCtx.strokeRect(mx, my, mw, mh);
       hudCtx.setLineDash([]);
       hudCtx.font = '600 10px "JetBrains Mono", monospace';
-      hudCtx.fillStyle = 'rgba(0, 240, 255, 0.72)';
+      hudCtx.fillStyle = 'rgba(253, 224, 71, 0.78)';
       hudCtx.fillText(`ERGONOMIC TOUCHPAD ZONE (${Math.round(margin * 100)}% INSET -> 100% CANVAS)`, mx + 8, my + 16);
       hudCtx.restore();
     }
 
     // 2. 21-Point Landmark Skeleton Overlay (HUD & Debugger modes, plus subtle in Studio during Sim)
     if (landmarks && landmarks.length === 21 && (viewMode !== 'studio' || isSimulatedMode)) {
-      const alpha = viewMode === 'studio' ? 0.25 : 0.85;
+      const alpha = viewMode === 'studio' ? 0.3 : 0.88;
       hudCtx.save();
       hudCtx.globalAlpha = alpha;
-      hudCtx.strokeStyle = viewMode === 'debugger' ? '#00ffa3' : '#00f0ff';
+      hudCtx.strokeStyle = viewMode === 'debugger' ? '#34d399' : '#fbbf24';
       hudCtx.lineWidth = viewMode === 'debugger' ? 1.8 : 2.1;
       hudCtx.lineCap = 'round';
+      hudCtx.shadowColor = viewMode === 'debugger' ? 'rgba(52, 211, 153, 0.45)' : 'rgba(251, 191, 36, 0.5)';
+      hudCtx.shadowBlur = 8;
 
       HAND_CONNECTIONS.forEach(([a, b]) => {
         hudCtx.beginPath();
@@ -572,7 +801,8 @@
 
       // Palm scale vector (LM_00 -> LM_09) in HUD/Debugger
       if (viewMode !== 'studio') {
-        hudCtx.strokeStyle = '#ffb020';
+        hudCtx.shadowBlur = 0;
+        hudCtx.strokeStyle = '#f59e0b';
         hudCtx.setLineDash([4, 3]);
         hudCtx.beginPath();
         hudCtx.moveTo(landmarks[0].x * vpWidth, landmarks[0].y * vpHeight);
@@ -585,8 +815,8 @@
         const px = lm.x * vpWidth;
         const py = lm.y * vpHeight;
         const isKey = idx === 0 || idx === 4 || idx === 8 || idx === 9;
-        hudCtx.fillStyle = idx === 8 ? brushColor : idx === 4 ? '#ff2a85' : '#060a14';
-        hudCtx.strokeStyle = isKey ? '#ffffff' : '#00f0ff';
+        hudCtx.fillStyle = idx === 8 ? brushColor : idx === 4 ? '#fb7185' : '#fde047';
+        hudCtx.strokeStyle = isKey ? '#ffffff' : '#fbbf24';
         hudCtx.lineWidth = 1.4;
         hudCtx.beginPath();
         hudCtx.arc(px, py, isKey ? 4.5 : 3.0, 0, Math.PI * 2);
@@ -595,7 +825,7 @@
 
         if (viewMode === 'debugger') {
           hudCtx.font = '600 9px "JetBrains Mono", monospace';
-          hudCtx.fillStyle = '#e2e8f0';
+          hudCtx.fillStyle = '#f7f5f0';
           hudCtx.fillText(`LM_${String(idx).padStart(2, '0')}`, px + 6, py - 4);
         }
       });
@@ -604,7 +834,7 @@
       if (viewMode === 'debugger' && raw_cursor) {
         const rx = raw_cursor.x * vpWidth;
         const ry = raw_cursor.y * vpHeight;
-        hudCtx.strokeStyle = '#ff2a85';
+        hudCtx.strokeStyle = '#fb7185';
         hudCtx.lineWidth = 1.5;
         hudCtx.beginPath();
         hudCtx.moveTo(rx, ry);
@@ -633,25 +863,25 @@
       hudCtx.arc(cx, cy, r + 4, 0, Math.PI * 2);
       hudCtx.stroke();
     } else if (state === 'ERASE') {
-      // Dashed magenta circle showing exact eraser radius
+      // Dashed rose-crimson circle showing exact eraser radius
       const er = brushSize * 1.6;
-      hudCtx.strokeStyle = '#ff2a85';
+      hudCtx.strokeStyle = '#fb7185';
       hudCtx.lineWidth = 2;
       hudCtx.setLineDash([6, 4]);
-      hudCtx.shadowColor = '#ff2a85';
+      hudCtx.shadowColor = '#fb7185';
       hudCtx.shadowBlur = 10;
       hudCtx.beginPath();
       hudCtx.arc(cx, cy, er, 0, Math.PI * 2);
       hudCtx.stroke();
       hudCtx.setLineDash([]);
-      hudCtx.fillStyle = 'rgba(255, 42, 133, 0.12)';
+      hudCtx.fillStyle = 'rgba(251, 113, 133, 0.14)';
       hudCtx.fill();
     } else if (state === 'HOVER') {
-      // Hollow cyan reticle ring (pen lifted)
-      hudCtx.strokeStyle = '#00f0ff';
+      // Hollow golden reticle ring (pen lifted)
+      hudCtx.strokeStyle = '#fbbf24';
       hudCtx.lineWidth = 1.8;
-      hudCtx.shadowColor = '#00f0ff';
-      hudCtx.shadowBlur = 8;
+      hudCtx.shadowColor = '#fbbf24';
+      hudCtx.shadowBlur = 10;
       hudCtx.beginPath();
       hudCtx.arc(cx, cy, 12, 0, Math.PI * 2);
       hudCtx.stroke();
@@ -664,8 +894,8 @@
       hudCtx.moveTo(cx, cy + 8); hudCtx.lineTo(cx, cy + 17);
       hudCtx.stroke();
     } else {
-      // IDLE / Locked Canvas amber ring
-      hudCtx.strokeStyle = '#ffb020';
+      // IDLE / Locked Canvas warm amber ring
+      hudCtx.strokeStyle = '#d97706';
       hudCtx.lineWidth = 1.8;
       hudCtx.beginPath();
       hudCtx.arc(cx, cy, 11, 0, Math.PI * 2);
@@ -674,7 +904,7 @@
 
     // OPEN_PALM 1.0s Radial Clear Hold Ring
     if (palm_hold_progress > 0.02) {
-      hudCtx.strokeStyle = '#ffb020';
+      hudCtx.strokeStyle = '#fde047';
       hudCtx.lineWidth = 3;
       hudCtx.beginPath();
       hudCtx.arc(cx, cy, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * palm_hold_progress);
@@ -697,7 +927,7 @@
     const h = rect.height || 72;
     sparkCtx.clearRect(0, 0, w, h);
 
-    sparkCtx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+    sparkCtx.strokeStyle = 'rgba(251, 191, 36, 0.12)';
     sparkCtx.lineWidth = 1;
     [0.33, 0.66].forEach((r) => {
       sparkCtx.beginPath();
@@ -708,19 +938,27 @@
 
     const step = w / (SPARK_LEN - 1);
 
-    // FPS line (cyan)
-    sparkCtx.strokeStyle = '#00f0ff';
-    sparkCtx.lineWidth = 1.8;
+    // FPS line (luminous gold) with soft gold area gradient
+    const areaGrad = sparkCtx.createLinearGradient(0, 0, 0, h);
+    areaGrad.addColorStop(0, 'rgba(251, 191, 36, 0.22)');
+    areaGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
     sparkCtx.beginPath();
     fpsHistory.forEach((v, i) => {
       const y = h - (v / 75) * (h - 8) - 4;
       if (i === 0) sparkCtx.moveTo(i * step, y);
       else sparkCtx.lineTo(i * step, y);
     });
+    sparkCtx.strokeStyle = '#fbbf24';
+    sparkCtx.lineWidth = 1.8;
     sparkCtx.stroke();
+    sparkCtx.lineTo(w, h);
+    sparkCtx.lineTo(0, h);
+    sparkCtx.closePath();
+    sparkCtx.fillStyle = areaGrad;
+    sparkCtx.fill();
 
     // Latency line (emerald)
-    sparkCtx.strokeStyle = '#00ffa3';
+    sparkCtx.strokeStyle = '#34d399';
     sparkCtx.lineWidth = 1.5;
     sparkCtx.setLineDash([3, 3]);
     sparkCtx.beginPath();
@@ -796,8 +1034,8 @@
       vpCursorReadout.textContent = `LM_08 (${pkt.smoothed_cursor.x.toFixed(3)}, ${pkt.smoothed_cursor.y.toFixed(3)})`;
     }
     if (vpStateDot) {
-      const colorMap = { DRAW: '#00ffa3', HOVER: '#00f0ff', ERASE: '#ff2a85', IDLE: '#ffb020' };
-      const c = colorMap[pkt.state] || '#00f0ff';
+      const colorMap = { DRAW: '#fbbf24', HOVER: '#38bdf8', ERASE: '#fb7185', IDLE: '#d97706' };
+      const c = colorMap[pkt.state] || '#fbbf24';
       vpStateDot.style.background = c;
       vpStateDot.style.boxShadow = `0 0 8px ${c}`;
     }
@@ -806,6 +1044,7 @@
     if (Array.isArray(pkt.events)) {
       if (pkt.events.includes('OPEN_PALM_HOLD_COMPLETE')) {
         clearInkCanvas(false);
+        clickAudio.play('clear');
         showToast('OPEN_PALM (1.0s) -> CANVAS CLEARED');
       }
       if (pkt.events.includes('GESTURE_ENTER:THUMBS_UP')) {
@@ -1137,7 +1376,7 @@
     sw.addEventListener('click', () => {
       colorSwatches.forEach((b) => b.classList.remove('active'));
       sw.classList.add('active');
-      brushColor = sw.dataset.color || '#00f0ff';
+      brushColor = sw.dataset.color || '#fbbf24';
     });
   });
 
@@ -1188,8 +1427,13 @@
     }
   });
 
-  // Keyboard Undo (Ctrl+Z / Cmd+Z)
+  // Keyboard Shortcuts: Skip Intro (Escape/Enter/Space) & Undo (Ctrl+Z / Cmd+Z)
   window.addEventListener('keydown', (e) => {
+    if (introActive && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      dismissIntro(true);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       undoStroke();
@@ -1197,5 +1441,6 @@
   });
 
   // --- Boot ---
+  playIntroSequence();
   connectWebSocket();
 })();
