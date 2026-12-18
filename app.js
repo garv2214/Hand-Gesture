@@ -304,9 +304,31 @@
   const brushSizeText = document.getElementById('brushSizeText');
   const undoBtn = document.getElementById('undoBtn');
   const clearBtn = document.getElementById('clearBtn');
+  const recognizeBtn = document.getElementById('recognizeBtn');
+  const snapVectorBtn = document.getElementById('snapVectorBtn');
   const bgModeBtn = document.getElementById('bgModeBtn');
   const bgModeLabel = document.getElementById('bgModeLabel');
   const exportPngBtn = document.getElementById('exportPngBtn');
+
+  // Drawing Recognition HUD & Sidebar Panel
+  const vpRecogChip = document.getElementById('vpRecogChip');
+  const vpRecogCat = document.getElementById('vpRecogCat');
+  const vpRecogLabel = document.getElementById('vpRecogLabel');
+  const vpRecogConf = document.getElementById('vpRecogConf');
+  const recogCatBadge = document.getElementById('recogCatBadge');
+  const recogModePills = document.querySelectorAll('.recog-mode-pill');
+  const recogResultBox = document.getElementById('recogResultBox');
+  const recogMainLabel = document.getElementById('recogMainLabel');
+  const recogMainConf = document.getElementById('recogMainConf');
+  const recogSubMeta = document.getElementById('recogSubMeta');
+  const recogAltsList = document.getElementById('recogAltsList');
+  const recogSnapBtn = document.getElementById('recogSnapBtn');
+  const autoSnapToggleBtn = document.getElementById('autoSnapToggleBtn');
+  const autoSnapLabel = document.getElementById('autoSnapLabel');
+  const copyHistoryBtn = document.getElementById('copyHistoryBtn');
+  const recogHistoryWrap = document.getElementById('recogHistoryWrap');
+  const recogHistoryList = document.getElementById('recogHistoryList');
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
 
   // Right Sidebar
   const sparklineCanvas = document.getElementById('sparklineCanvas');
@@ -541,10 +563,18 @@
   let vpHeight = 560;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  // Bézier Stroke History for Undo & High-DPI Redraw
+  // Bézier Stroke History & Snapped Vector Objects for Undo & High-DPI Redraw
   const strokes = [];
+  const snappedItems = [];
   let activeStroke = null;
   let lastDrawState = 'IDLE';
+
+  // Universal Drawing Recognition State
+  let recogMode = 'auto'; // 'auto' | 'shapes' | 'letters' | 'digits' | 'roman'
+  let autoSnapEnabled = false;
+  let latestRecognition = null;
+  let autoRecogTimer = null;
+  const recognizedHistory = [];
 
   // WebSocket & MediaPipe
   let ws = null;
@@ -673,6 +703,12 @@
 
   function redrawAllStrokes() {
     inkCtx.clearRect(0, 0, vpWidth, vpHeight);
+    if (window.HandAIDrawingRecognizer) {
+      for (let i = 0; i < snappedItems.length; i++) {
+        const item = snappedItems[i];
+        window.HandAIDrawingRecognizer.renderSnappedShape(inkCtx, item.rec, vpWidth, vpHeight, item.color);
+      }
+    }
     for (let i = 0; i < strokes.length; i++) {
       renderSingleStroke(inkCtx, strokes[i]);
     }
@@ -681,12 +717,210 @@
     }
   }
 
+  function scheduleAutoRecognize() {
+    if (autoRecogTimer) window.clearTimeout(autoRecogTimer);
+    if (autoTourActive) return;
+    const drawStrokes = strokes.filter((s) => s.mode === 'draw' && s.points.length >= 2);
+    if (!drawStrokes.length) return;
+    autoRecogTimer = window.setTimeout(() => {
+      runDrawingRecognition({ manual: false });
+    }, 680);
+  }
+
   function commitActiveStroke() {
     if (activeStroke && activeStroke.points.length > 0) {
+      const wasDraw = activeStroke.mode === 'draw';
       strokes.push(activeStroke);
       if (strokes.length > 150) strokes.shift();
+      activeStroke = null;
+      if (wasDraw) scheduleAutoRecognize();
+      return;
     }
     activeStroke = null;
+  }
+
+  function formatCategoryTag(cat) {
+    if (cat === 'shape3d') return '3D SOLID';
+    if (cat === 'shape2d') return '2D SHAPE';
+    if (cat === 'letter') return 'LETTER';
+    if (cat === 'digit') return 'DIGIT';
+    if (cat === 'roman') return 'ROMAN';
+    return 'SKETCH';
+  }
+
+  function resetRecognitionDisplay() {
+    latestRecognition = null;
+    if (vpRecogChip) vpRecogChip.hidden = true;
+    if (recogResultBox) recogResultBox.classList.remove('has-match');
+    if (recogCatBadge) recogCatBadge.textContent = recogMode.toUpperCase();
+    if (recogMainLabel) recogMainLabel.textContent = 'Draw any shape, letter, digit, or Roman numeral';
+    if (recogMainConf) recogMainConf.textContent = '—';
+    if (recogSubMeta) recogSubMeta.textContent = 'Cube · Cuboid · Cylinder · Circle · Heart · A–Z · 0–9 · I–M';
+    if (recogAltsList) {
+      recogAltsList.innerHTML = '';
+      recogAltsList.hidden = true;
+    }
+  }
+
+  function renderHistoryTape() {
+    if (!recogHistoryWrap || !recogHistoryList) return;
+    if (!recognizedHistory.length) {
+      recogHistoryWrap.hidden = true;
+      recogHistoryList.innerHTML = '';
+      return;
+    }
+    recogHistoryWrap.hidden = false;
+    recogHistoryList.innerHTML = '';
+    recognizedHistory.slice(-14).forEach((entry) => {
+      const chip = document.createElement('span');
+      chip.className = 'recog-hist-pill';
+      chip.textContent = entry.short;
+      chip.title = `${entry.label} (${Math.round(entry.confidence * 100)}%)`;
+      recogHistoryList.appendChild(chip);
+    });
+  }
+
+  function pushRecognizedHistory(rec) {
+    if (!rec || !rec.label || rec.key === 'freehand') return;
+    const short =
+      rec.category === 'roman' && rec.roman_value
+        ? `${rec.value}=${rec.roman_value}`
+        : rec.category === 'letter' || rec.category === 'digit'
+          ? rec.value
+          : rec.label.replace(/^3D\s+/, '');
+    recognizedHistory.push({ short, label: rec.label, value: rec.value || rec.label, confidence: rec.confidence || 0 });
+    if (recognizedHistory.length > 40) recognizedHistory.shift();
+    renderHistoryTape();
+  }
+
+  function applyRecognitionResult(rec, { manual = false, fromAlt = false } = {}) {
+    if (!rec || !rec.label) return;
+    latestRecognition = rec;
+    const pct = Math.round((rec.confidence || 0) * 100);
+    const catTag = formatCategoryTag(rec.category);
+
+    if (vpRecogChip) vpRecogChip.hidden = false;
+    if (vpRecogCat) vpRecogCat.textContent = catTag;
+    if (vpRecogLabel) vpRecogLabel.textContent = rec.label;
+    if (vpRecogConf) vpRecogConf.textContent = `${pct}%`;
+
+    if (recogResultBox) recogResultBox.classList.add('has-match');
+    if (recogCatBadge) recogCatBadge.textContent = catTag;
+    if (recogMainLabel) recogMainLabel.textContent = rec.label;
+    if (recogMainConf) recogMainConf.textContent = `${pct}%`;
+
+    if (recogSubMeta) {
+      const parts = [];
+      if (rec.roman_value) parts.push(`Roman Decimal = ${rec.roman_value}`);
+      if (rec.is_3d) parts.push('3D Wireframe Solid');
+      else if (rec.category === 'shape2d') parts.push('2D Geometric Form');
+      else if (rec.category === 'letter') parts.push(`Character "${rec.value}"`);
+      else if (rec.category === 'digit') parts.push(`Numeric "${rec.value}"`);
+      if (rec.stroke_count) parts.push(`${rec.stroke_count} stroke${rec.stroke_count > 1 ? 's' : ''}`);
+      recogSubMeta.textContent = parts.join(' · ') || 'Universal CV Match';
+    }
+
+    if (recogAltsList && !fromAlt) {
+      const alts = Array.isArray(rec.alternatives) ? rec.alternatives : [];
+      recogAltsList.innerHTML = '';
+      if (alts.length) {
+        recogAltsList.hidden = false;
+        alts.forEach((alt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'recog-alt-chip';
+          btn.dataset.clickSound = 'soft';
+          btn.textContent = `${alt.label} ${Math.round((alt.confidence || 0) * 100)}%`;
+          btn.addEventListener('click', () => {
+            applyRecognitionResult(
+              {
+                ...rec,
+                key: alt.key,
+                category: alt.category,
+                value: alt.value,
+                label: alt.label,
+                confidence: alt.confidence,
+                is_3d: window.HandAIDrawingRecognizer?.IS_3D_SHAPES?.has(alt.key) || false,
+                roman_value: window.HandAIDrawingRecognizer?.romanToInt?.(alt.value) || null,
+              },
+              { manual: true, fromAlt: true }
+            );
+          });
+          recogAltsList.appendChild(btn);
+        });
+      } else {
+        recogAltsList.hidden = true;
+      }
+    }
+
+    if (manual) {
+      clickAudio.play('confirm');
+      showToast(`RECOGNIZED: ${rec.label} (${pct}%)`);
+    }
+
+    if (!fromAlt && autoSnapEnabled && !manual && rec.confidence >= 0.65 && rec.key !== 'freehand') {
+      snapCurrentDrawingToVector();
+    }
+  }
+
+  async function runDrawingRecognition({ manual = false } = {}) {
+    if (autoRecogTimer) {
+      window.clearTimeout(autoRecogTimer);
+      autoRecogTimer = null;
+    }
+    const drawStrokes = strokes
+      .filter((s) => s.mode === 'draw' && s.points.length >= 2)
+      .map((s) => s.points);
+
+    if (!drawStrokes.length) {
+      if (manual) showToast('DRAW ON CANVAS FIRST');
+      return null;
+    }
+
+    const ar = vpWidth / Math.max(vpHeight, 1);
+    let result = null;
+
+    // Prefer FastAPI backend when locally connected, with instant Edge JS fallback
+    if (wsOpen) {
+      try {
+        const resp = await fetch('/api/recognize-drawing', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ strokes: drawStrokes, mode: recogMode, aspect_ratio: ar }),
+        });
+        if (resp.ok) result = await resp.json();
+      } catch (_) {}
+    }
+
+    if (!result && window.HandAIDrawingRecognizer) {
+      result = window.HandAIDrawingRecognizer.recognize(drawStrokes, recogMode, ar);
+    }
+
+    if (result) {
+      applyRecognitionResult(result, { manual });
+    }
+    return result;
+  }
+
+  async function snapCurrentDrawingToVector() {
+    let rec = latestRecognition;
+    const hasRough = strokes.some((s) => s.mode === 'draw' && s.points.length >= 2);
+    if (!rec && hasRough) {
+      rec = await runDrawingRecognition({ manual: false });
+    }
+    if (!rec || !hasRough) {
+      showToast('DRAW SOMETHING TO SNAP');
+      return;
+    }
+    const lastColor = [...strokes].reverse().find((s) => s.mode === 'draw')?.color || brushColor;
+    snappedItems.push({ rec: { ...rec }, color: lastColor });
+    if (snappedItems.length > 60) snappedItems.shift();
+    strokes.length = 0;
+    activeStroke = null;
+    redrawAllStrokes();
+    pushRecognizedHistory(rec);
+    clickAudio.play('confirm');
+    showToast(`SNAPPED: ${rec.label}`);
   }
 
   function undoStroke() {
@@ -696,13 +930,26 @@
       redrawAllStrokes();
       clickAudio.play('clear');
       showToast('UNDO STROKE');
+      if (strokes.some((s) => s.mode === 'draw')) scheduleAutoRecognize();
+      else resetRecognitionDisplay();
+    } else if (snappedItems.length > 0) {
+      snappedItems.pop();
+      redrawAllStrokes();
+      clickAudio.play('clear');
+      showToast('UNDO SNAPPED SHAPE');
     }
   }
 
   function clearInkCanvas(notify = true) {
+    if (autoRecogTimer) {
+      window.clearTimeout(autoRecogTimer);
+      autoRecogTimer = null;
+    }
     strokes.length = 0;
+    snappedItems.length = 0;
     activeStroke = null;
     inkCtx.clearRect(0, 0, vpWidth, vpHeight);
+    resetRecognitionDisplay();
     if (notify) {
       clickAudio.play('clear');
       showToast('CANVAS CLEARED');
@@ -1055,6 +1302,10 @@
 
     // Drive Layer 2 Quadratic Bézier Ink Strokes from Debounced State Machine
     if (pkt.hand_present && !pkt.canvas_locked && (pkt.state === 'DRAW' || pkt.state === 'ERASE')) {
+      if (autoRecogTimer) {
+        window.clearTimeout(autoRecogTimer);
+        autoRecogTimer = null;
+      }
       const mode = pkt.state === 'ERASE' ? 'erase' : 'draw';
       if (!activeStroke || activeStroke.mode !== mode || lastDrawState !== pkt.state) {
         commitActiveStroke();
@@ -1399,6 +1650,53 @@
   clearBtn?.addEventListener('click', () => clearInkCanvas(true));
   exportPngBtn?.addEventListener('click', exportCanvasPng);
 
+  // Universal Drawing Recognition Controls
+  recognizeBtn?.addEventListener('click', async () => {
+    const res = await runDrawingRecognition({ manual: true });
+    if (res) pushRecognizedHistory(res);
+  });
+  snapVectorBtn?.addEventListener('click', snapCurrentDrawingToVector);
+  recogSnapBtn?.addEventListener('click', snapCurrentDrawingToVector);
+
+  recogModePills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      recogMode = pill.dataset.recogMode || 'auto';
+      recogModePills.forEach((p) => p.classList.toggle('active', p === pill));
+      if (recogCatBadge) recogCatBadge.textContent = recogMode.toUpperCase();
+      if (strokes.some((s) => s.mode === 'draw' && s.points.length >= 2)) {
+        runDrawingRecognition({ manual: false });
+      }
+    });
+  });
+
+  autoSnapToggleBtn?.addEventListener('click', () => {
+    autoSnapEnabled = !autoSnapEnabled;
+    autoSnapToggleBtn.classList.toggle('active', autoSnapEnabled);
+    autoSnapToggleBtn.setAttribute('aria-pressed', String(autoSnapEnabled));
+    if (autoSnapLabel) autoSnapLabel.textContent = autoSnapEnabled ? 'Auto-Snap: On' : 'Auto-Snap: Off';
+    showToast(autoSnapEnabled ? 'AUTO-SNAP VECTOR ENABLED' : 'AUTO-SNAP VECTOR DISABLED');
+  });
+
+  copyHistoryBtn?.addEventListener('click', async () => {
+    const text = recognizedHistory.map((h) => h.value).join(' ') || latestRecognition?.label || '';
+    if (!text) {
+      showToast('NO RECOGNIZED ITEMS YET');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`COPIED: ${text}`);
+    } catch (_) {
+      showToast('CLIPBOARD PERMISSION BLOCKED');
+    }
+  });
+
+  clearHistoryBtn?.addEventListener('click', () => {
+    recognizedHistory.length = 0;
+    renderHistoryTape();
+    showToast('RECOGNIZED LOG CLEARED');
+  });
+
   bindingSelects.forEach((sel) => sel.addEventListener('change', pushConfigToBackend));
 
   marginSlider?.addEventListener('input', () => {
@@ -1427,7 +1725,7 @@
     }
   });
 
-  // Keyboard Shortcuts: Skip Intro (Escape/Enter/Space) & Undo (Ctrl+Z / Cmd+Z)
+  // Keyboard Shortcuts: Skip Intro, Undo (Ctrl+Z), Recognize (R), Snap Vector (S)
   window.addEventListener('keydown', (e) => {
     if (introActive && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
@@ -1437,6 +1735,14 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       undoStroke();
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+      if (e.key.toLowerCase() === 'r') {
+        runDrawingRecognition({ manual: true }).then((res) => { if (res) pushRecognizedHistory(res); });
+      } else if (e.key.toLowerCase() === 's') {
+        snapCurrentDrawingToVector();
+      }
     }
   });
 

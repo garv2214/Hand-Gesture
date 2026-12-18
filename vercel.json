@@ -2,6 +2,7 @@
   "rewrites": [
     { "source": "/", "destination": "/frontend/index.html" },
     { "source": "/styles.css", "destination": "/frontend/styles.css" },
+    { "source": "/drawing_recognizer.js", "destination": "/frontend/drawing_recognizer.js" },
     { "source": "/app.js", "destination": "/frontend/app.js" },
     { "source": "/dashboard", "destination": "/dashboard.html" }
   ]

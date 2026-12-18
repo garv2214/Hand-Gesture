@@ -570,6 +570,13 @@
             <span id="vpCursorReadout">LM_08 (0.500, 0.500)</span>
           </div>
 
+          <!-- LIVE DRAWING RECOGNITION FLOATING PILL (Top-Right inside Viewport) -->
+          <div class="vp-recog-chip" id="vpRecogChip" hidden aria-live="polite">
+            <span class="vp-recog-cat" id="vpRecogCat">3D</span>
+            <strong class="vp-recog-label" id="vpRecogLabel">3D CUBE</strong>
+            <span class="vp-recog-conf" id="vpRecogConf">96%</span>
+          </div>
+
           <!-- SIMULATED HAND / MOUSE TEST BAR (Shown in Fallback/Demo Mode) -->
           <div class="sim-helper-bar" id="simHelperBar">
             <span class="sim-hint"><strong>Control reality in real time:</strong> Drag = Draw &bull; Move = Hover &bull; Shift/Right-Drag = Erase</span>
@@ -619,6 +626,18 @@
 
             <span class="tb-divider" aria-hidden="true"></span>
 
+            <!-- AI Recognize & Clean Vector Snap -->
+            <button type="button" class="tb-btn accent-gold" id="recognizeBtn" aria-label="Recognize drawing (3D, 2D, Letters, Digits, Roman)" data-click-sound="primary">
+              <i data-lucide="sparkles" aria-hidden="true"></i>
+              <span>Recognize</span>
+            </button>
+            <button type="button" class="tb-btn" id="snapVectorBtn" aria-label="Snap rough drawing into clean 3D or 2D vector" data-click-sound="toggle">
+              <i data-lucide="wand-2" aria-hidden="true"></i>
+              <span>Snap</span>
+            </button>
+
+            <span class="tb-divider" aria-hidden="true"></span>
+
             <!-- Background Mode Toggle -->
             <button type="button" class="tb-btn" id="bgModeBtn" aria-label="Cycle canvas background mode" data-click-sound="toggle">
               <i data-lucide="layers" aria-hidden="true"></i>
@@ -634,8 +653,55 @@
         </div>
       </section>
 
-      <!-- RIGHT SIDEBAR: SPARKLINE & 21-POINT LANDMARK INSPECTOR -->
-      <aside class="sidebar sidebar-right ha-reveal" style="--stagger-delay: 200ms" aria-label="Performance sparkline and 21-point landmark inspector">
+      <!-- RIGHT SIDEBAR: AI DRAWING RECOGNIZER, SPARKLINE & 21-POINT LANDMARK INSPECTOR -->
+      <aside class="sidebar sidebar-right ha-reveal" style="--stagger-delay: 200ms" aria-label="Drawing recognizer, performance sparkline and 21-point landmark inspector">
+        <!-- Universal Drawing Recognition Card (3D, 2D, Letters, Digits, Roman Numerals) -->
+        <section class="panel-card recog-panel" id="recogPanel">
+          <div class="panel-head">
+            <h2><i data-lucide="sparkles" aria-hidden="true"></i> Drawing Recognizer</h2>
+            <span class="badge-mono" id="recogCatBadge">AUTO</span>
+          </div>
+
+          <div class="recog-mode-pills" role="group" aria-label="Recognition domain filter">
+            <button type="button" class="recog-mode-pill active" data-recog-mode="auto" data-click-sound="toggle">All</button>
+            <button type="button" class="recog-mode-pill" data-recog-mode="shapes" data-click-sound="toggle">3D/2D</button>
+            <button type="button" class="recog-mode-pill" data-recog-mode="letters" data-click-sound="toggle">A–Z</button>
+            <button type="button" class="recog-mode-pill" data-recog-mode="digits" data-click-sound="toggle">0–9</button>
+            <button type="button" class="recog-mode-pill" data-recog-mode="roman" data-click-sound="toggle">Roman</button>
+          </div>
+
+          <div class="recog-result-box" id="recogResultBox">
+            <div class="recog-result-top">
+              <span class="recog-result-label" id="recogMainLabel">Draw any shape, letter, digit, or Roman numeral</span>
+              <span class="recog-result-conf" id="recogMainConf">—</span>
+            </div>
+            <div class="recog-result-sub" id="recogSubMeta">Cube · Cuboid · Cylinder · Circle · Heart · A–Z · 0–9 · I–M</div>
+            <div class="recog-alts" id="recogAltsList" hidden></div>
+          </div>
+
+          <div class="recog-actions-row">
+            <button type="button" class="recog-act-btn" id="recogSnapBtn" data-click-sound="primary">
+              <i data-lucide="wand-2" aria-hidden="true"></i>
+              <span>Snap Clean</span>
+            </button>
+            <button type="button" class="recog-act-btn" id="autoSnapToggleBtn" aria-pressed="false" data-click-sound="toggle">
+              <i data-lucide="zap" aria-hidden="true"></i>
+              <span id="autoSnapLabel">Auto-Snap: Off</span>
+            </button>
+            <button type="button" class="recog-act-btn" id="copyHistoryBtn" title="Copy recognized sequence" data-click-sound="soft">
+              <i data-lucide="copy" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="recog-history-wrap" id="recogHistoryWrap" hidden>
+            <div class="recog-history-head">
+              <span>RECOGNIZED LOG</span>
+              <button type="button" class="recog-clear-hist" id="clearHistoryBtn" data-click-sound="soft">Clear</button>
+            </div>
+            <div class="recog-history-list" id="recogHistoryList"></div>
+          </div>
+        </section>
+
         <!-- Rolling FPS / Latency Sparkline -->
         <section class="panel-card">
           <div class="panel-head">
@@ -684,6 +750,7 @@
     </main>
   </div>
 
-  <script src="app.js?v=handai2"></script>
+  <script src="drawing_recognizer.js?v=handai3"></script>
+  <script src="app.js?v=handai3"></script>
 </body>
 </html>

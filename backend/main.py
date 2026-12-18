@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from backend.vision import (
     CoreGesture,
+    DrawingRecognizer,
     KinematicGestureClassifier,
     LANDMARK_NAMES,
     OneEuroPoint2D,
@@ -59,6 +60,20 @@ class FrameRequest(BaseModel):
     landmarks: List[LandmarkPoint] = Field(..., min_length=21, max_length=21)
     handedness: str = "RIGHT"
     aspect_ratio: float = 4.0 / 3.0
+
+
+class StrokePoint(BaseModel):
+    x: float
+    y: float
+
+
+class RecognizeDrawingRequest(BaseModel):
+    strokes: List[List[StrokePoint]]
+    mode: str = "auto"
+    aspect_ratio: float = 1.0
+
+
+_drawing_recognizer = DrawingRecognizer()
 
 
 # ---------------------------------------------------------------------------
@@ -295,6 +310,18 @@ async def classify_single_frame(req: FrameRequest) -> JSONResponse:
         aspect_ratio=req.aspect_ratio,
     )
     return JSONResponse(content=packet)
+
+
+@app.post("/api/recognize-drawing")
+async def recognize_drawing(req: RecognizeDrawingRequest) -> JSONResponse:
+    """Recognizes 3D shapes (cube, cuboid, cylinder, cone, pyramid, sphere), 2D shapes (circle, heart, ...), letters (A-Z), digits (0-9), and Roman numerals."""
+    raw_strokes = [[{"x": p.x, "y": p.y} for p in st] for st in req.strokes if len(st) >= 2]
+    result = _drawing_recognizer.recognize(
+        raw_strokes,
+        mode=req.mode or "auto",
+        aspect_ratio=req.aspect_ratio or 1.0,
+    )
+    return JSONResponse(content=result)
 
 
 # ---------------------------------------------------------------------------

@@ -1375,10 +1375,63 @@ input[type="range"] {
   color: rgba(251, 191, 36, 0.45);
 }
 
+/* Live Drawing Recognition Floating Pill (Viewport Top-Right) */
+.vp-recog-chip {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 18px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(16, 11, 5, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), 0 0 22px -6px rgba(245, 158, 11, 0.36);
+  pointer-events: none;
+  animation: ha-toast-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vp-recog-chip[hidden] {
+  display: none;
+}
+
+.vp-recog-cat {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  color: #fde047;
+}
+
+.vp-recog-label {
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f7f5f0;
+}
+
+.vp-recog-conf {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #34d399;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Event Toast */
 .event-toast {
   position: absolute;
-  inset-block-start: 16px;
+  inset-block-start: 56px;
   inset-inline-end: 18px;
   z-index: 8;
   padding: 7px 14px;
@@ -1588,6 +1641,18 @@ input[type="range"] {
   color: #0a0704;
 }
 
+.tb-btn.accent-gold {
+  border-color: rgba(251, 191, 36, 0.52);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fde047;
+}
+
+.tb-btn.accent-gold:hover {
+  border-color: #fde047;
+  background: rgba(251, 191, 36, 0.24);
+  color: #fffbeb;
+}
+
 .tb-btn.danger:hover {
   border-color: var(--rose);
   color: var(--rose);
@@ -1595,8 +1660,224 @@ input[type="range"] {
 }
 
 /* ==========================================================================
-   RIGHT SIDEBAR: SPARKLINE & 21-POINT LANDMARK INSPECTOR
+   RIGHT SIDEBAR: UNIVERSAL DRAWING RECOGNIZER, SPARKLINE & LANDMARK INSPECTOR
    ========================================================================== */
+.recog-panel {
+  gap: 9px;
+}
+
+.recog-mode-pills {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+}
+
+.recog-mode-pill {
+  padding: 5px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.recog-mode-pill:hover {
+  color: var(--text-primary);
+  background: rgba(var(--gold-rgb), 0.08);
+}
+
+.recog-mode-pill.active {
+  color: var(--gold);
+  background: rgba(var(--gold-rgb), 0.16);
+  border-color: rgba(var(--gold-rgb), 0.36);
+}
+
+.recog-result-box {
+  padding: 10px 11px;
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.recog-result-box.has-match {
+  border-color: var(--border-glow);
+  box-shadow: inset 0 0 24px -10px rgba(var(--gold-rgb), 0.28);
+}
+
+.recog-result-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recog-result-label {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--gold);
+  line-height: 1.2;
+}
+
+.recog-result-box:not(.has-match) .recog-result-label {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.recog-result-conf {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--emerald);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.recog-result-sub {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.recog-alts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-start: 2px;
+}
+
+.recog-alts[hidden] {
+  display: none;
+}
+
+.recog-alt-chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(var(--gold-rgb), 0.06);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.recog-alt-chip:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(var(--gold-rgb), 0.14);
+}
+
+.recog-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.recog-act-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.recog-act-btn:last-child {
+  flex: 0 0 auto;
+  padding-inline: 8px;
+}
+
+.recog-act-btn svg {
+  inline-size: 12px;
+  block-size: 12px;
+  color: var(--gold);
+}
+
+.recog-act-btn:hover,
+.recog-act-btn.active {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(var(--gold-rgb), 0.14);
+}
+
+.recog-history-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.recog-history-wrap[hidden] {
+  display: none;
+}
+
+.recog-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.59rem;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+
+.recog-clear-hist {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  cursor: pointer;
+}
+
+.recog-clear-hist:hover {
+  color: var(--rose);
+}
+
+.recog-history-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-block-size: 62px;
+  overflow-y: auto;
+}
+
+.recog-hist-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(var(--gold-rgb), 0.1);
+  border: 1px solid rgba(var(--gold-rgb), 0.26);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 600;
+}
+
 .sparkline-box {
   padding: 8px;
   border-radius: var(--radius-md);

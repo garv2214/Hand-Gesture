@@ -11,6 +11,12 @@ from .classifier import (
     KinematicGestureClassifier,
     LANDMARK_NAMES,
 )
+from .drawing_recognizer import (
+    DrawingRecognizer,
+    roman_to_int,
+    SHAPE_LABELS,
+    IS_3D_SHAPES,
+)
 from .smoother import (
     OneEuroFilter1D,
     OneEuroPoint2D,
@@ -26,4 +32,8 @@ __all__ = [
     "OneEuroFilter1D",
     "OneEuroPoint2D",
     "TouchpadZoneMapper",
+    "DrawingRecognizer",
+    "roman_to_int",
+    "SHAPE_LABELS",
+    "IS_3D_SHAPES",
 ]
